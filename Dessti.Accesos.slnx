@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dessti.Accesos.Api/Dessti.Accesos.Api.csproj" />
+    <Project Path="src/Dessti.Accesos.Application/Dessti.Accesos.Application.csproj" />
+    <Project Path="src/Dessti.Accesos.Domain/Dessti.Accesos.Domain.csproj" />
+    <Project Path="src/Dessti.Accesos.Infrastructure/Dessti.Accesos.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dessti.Accesos.Application.Tests/Dessti.Accesos.Application.Tests.csproj" />
+    <Project Path="tests/Dessti.Accesos.Domain.Tests/Dessti.Accesos.Domain.Tests.csproj" />
+    <Project Path="tests/Dessti.Accesos.Infrastructure.Tests/Dessti.Accesos.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

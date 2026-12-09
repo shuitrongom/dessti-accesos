@@ -1,0 +1,325 @@
+import clsx from 'clsx'
+import { Copy, Pencil, Plus, Utensils } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { ApiError } from '../api/client'
+import { useCreatePolicy, usePolicies, useUpdatePolicy } from '../api/queries'
+import type { Policy, PolicyDay } from '../api/types'
+import { useAuth } from '../auth/AuthContext'
+import { Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, useToast } from '../components/ui'
+import { shortTime, toApiTime, weekdayLabel, weekdays } from '../lib/format'
+
+interface DayDraft {
+  day: PolicyDay['day']
+  isWorkday: boolean
+  start: string
+  end: string
+  meal: string
+  late: string
+  absence: string
+}
+
+const defaultDays = (): DayDraft[] =>
+  weekdays.map(({ value }) => ({
+    day: value,
+    isWorkday: value !== 'Saturday' && value !== 'Sunday',
+    start: '09:00',
+    end: '18:00',
+    meal: '60',
+    late: '10',
+    absence: '30',
+  }))
+
+function minutesOf(time: string): number {
+  const [h, m] = time.split(':').map(Number)
+  return (h ?? 0) * 60 + (m ?? 0)
+}
+
+function timeAfter(time: string, minutes: number): string {
+  const total = minutesOf(time) + minutes
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/** Problema del día, o null si está bien. */
+function dayProblem(day: DayDraft): string | null {
+  if (!day.isWorkday) return null
+  if (!day.start || !day.end) return 'Indica la hora de entrada y de salida.'
+  if (minutesOf(day.end) <= minutesOf(day.start)) return 'La salida debe ser posterior a la entrada.'
+  const late = Number(day.late)
+  const absence = Number(day.absence)
+  const meal = Number(day.meal)
+  if (![late, absence, meal].every((n) => Number.isInteger(n) && n >= 0)) return 'Los minutos deben ser números enteros, 0 o más.'
+  if (absence < late) return 'La falta debe llegar después de la tolerancia (o al mismo tiempo).'
+  if (meal > 240 || meal >= minutesOf(day.end) - minutesOf(day.start)) return 'La comida debe ser menor que la jornada y de máximo 240 minutos.'
+  return null
+}
+
+export function PoliciesPage() {
+  const { hasRole } = useAuth()
+  const isAdmin = hasRole('Admin')
+  const policies = usePolicies()
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<Policy | null>(null)
+
+  return (
+    <>
+      <PageHeader
+        title="Políticas de asistencia"
+        description="Horarios y tolerancias que definen puntualidad, retardos y faltas."
+        actions={
+          isAdmin && (
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="size-4" aria-hidden="true" />
+              Nueva política
+            </Button>
+          )
+        }
+      />
+
+      {policies.isPending && <Skeleton className="h-40 w-full" />}
+      {policies.isError && <Card><ErrorState message="No se pudieron cargar las políticas." onRetry={() => void policies.refetch()} /></Card>}
+      {policies.data && policies.data.length === 0 && (
+        <Card>
+          <EmptyState
+            title="Aún no hay políticas"
+            description="Crea una política y asígnala a tus empleados. Sin ella, su asistencia aparece como «Sin horario»."
+            action={isAdmin ? <Button onClick={() => setCreating(true)}>Nueva política</Button> : undefined}
+          />
+        </Card>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {policies.data?.map((policy) => (
+          <Card key={policy.id} className="animate-fade-up p-5">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-lg font-bold text-brand-900">{policy.name}</h2>
+              {isAdmin && (
+                <Button variant="ghost" className="h-8 px-2 text-sm" onClick={() => setEditing(policy)} aria-label={`Editar ${policy.name}`}>
+                  <Pencil className="size-4" aria-hidden="true" />
+                  Editar
+                </Button>
+              )}
+            </div>
+            <table className="mt-3 w-full text-sm">
+              <caption className="sr-only">Horario de {policy.name}</caption>
+              <thead className="text-xs uppercase text-slate-500">
+                <tr>
+                  <th scope="col" className="py-1 text-left font-semibold">Día</th>
+                  <th scope="col" className="py-1 text-left font-semibold">Horario</th>
+                  <th scope="col" className="py-1 text-right font-semibold">Comida</th>
+                  <th scope="col" className="py-1 text-right font-semibold">Retardo / Falta</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {policy.days.map((day) => (
+                  <tr key={day.day} className={day.isWorkday ? '' : 'text-slate-400'}>
+                    <td className="py-1.5">{weekdayLabel(day.day)}</td>
+                    <td className="py-1.5 tabular-nums">{day.isWorkday ? `${shortTime(day.start)} – ${shortTime(day.end)}` : 'Descanso'}</td>
+                    <td className="py-1.5 text-right tabular-nums">{day.isWorkday && day.mealMinutes > 0 ? `${day.mealMinutes} min` : '—'}</td>
+                    <td className="py-1.5 text-right tabular-nums">
+                      {day.isWorkday ? `${day.lateToleranceMinutes} / ${day.absenceThresholdMinutes} min` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        ))}
+      </div>
+
+      <Modal open={creating} title="Nueva política" onClose={() => setCreating(false)} wide>
+        {creating && <PolicyForm onClose={() => setCreating(false)} />}
+      </Modal>
+      <Modal open={editing !== null} title="Editar política" onClose={() => setEditing(null)} wide>
+        {editing && <PolicyForm key={editing.id} policy={editing} onClose={() => setEditing(null)} />}
+      </Modal>
+    </>
+  )
+}
+
+/** Convierte la política guardada en borradores editables, completando los días que no vengan. */
+function draftsOf(policy: Policy): DayDraft[] {
+  return defaultDays().map((fallback) => {
+    const saved = policy.days.find((d) => d.day === fallback.day)
+    if (!saved) return { ...fallback, isWorkday: false }
+    return {
+      day: saved.day,
+      isWorkday: saved.isWorkday,
+      start: shortTime(saved.start),
+      end: shortTime(saved.end),
+      meal: String(saved.mealMinutes),
+      late: String(saved.lateToleranceMinutes),
+      absence: String(saved.absenceThresholdMinutes),
+    }
+  })
+}
+
+function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void }) {
+  const create = useCreatePolicy()
+  const edit = useUpdatePolicy()
+  const saving = create.isPending || edit.isPending
+  const toast = useToast()
+  const [name, setName] = useState(policy?.name ?? '')
+  const [days, setDays] = useState<DayDraft[]>(() => (policy ? draftsOf(policy) : defaultDays()))
+  const [error, setError] = useState<string | null>(null)
+
+  const update = (index: number, patch: Partial<DayDraft>) =>
+    setDays((current) => current.map((day, i) => (i === index ? { ...day, ...patch } : day)))
+
+  const firstWorkday = days.find((d) => d.isWorkday)
+  const hasProblem = days.some((d) => dayProblem(d) !== null)
+  const anyWorkday = days.some((d) => d.isWorkday)
+
+  function copyToAll() {
+    if (!firstWorkday) return
+    setDays((current) =>
+      current.map((day) =>
+        day.isWorkday
+          ? { ...day, start: firstWorkday.start, end: firstWorkday.end, meal: firstWorkday.meal, late: firstWorkday.late, absence: firstWorkday.absence }
+          : day,
+      ),
+    )
+    toast('success', `Se copió el horario de ${weekdayLabel(firstWorkday.day)} a los demás días laborales.`)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    const payload: PolicyDay[] = days.map((d) => ({
+      day: d.day,
+      isWorkday: d.isWorkday,
+      start: toApiTime(d.start || '09:00'),
+      end: toApiTime(d.end || '18:00'),
+      lateToleranceMinutes: d.isWorkday ? Number(d.late) : 0,
+      absenceThresholdMinutes: d.isWorkday ? Number(d.absence) : 0,
+      mealMinutes: d.isWorkday ? Number(d.meal) : 0,
+    }))
+    try {
+      const input = { name: name.trim(), days: payload }
+      if (policy) {
+        await edit.mutateAsync({ id: policy.id, input })
+        toast('success', 'Política actualizada. Los cambios aplican a los días que aún no se cierran.')
+      } else {
+        await create.mutateAsync(input)
+        toast('success', 'Política creada.')
+      }
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo guardar la política.')
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="space-y-5" noValidate>
+      <Field label="Nombre de la política" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ej. Horario general de oficina" />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-brand-900">Horario semanal</h3>
+        <Button variant="secondary" className="h-9" onClick={copyToAll} disabled={!firstWorkday}>
+          <Copy className="size-4" aria-hidden="true" />
+          Copiar el primer día a todos los laborales
+        </Button>
+      </div>
+
+      <ul className="space-y-3">
+        {days.map((day, index) => {
+          const problem = dayProblem(day)
+          const label = weekdayLabel(day.day)
+          return (
+            <li key={day.day} className={clsx('rounded-2xl border p-4 transition-colors', day.isWorkday ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50')}>
+              <div className="flex items-center justify-between gap-3">
+                <label className="flex cursor-pointer items-center gap-3 font-semibold text-brand-900">
+                  <input
+                    type="checkbox"
+                    checked={day.isWorkday}
+                    onChange={(e) => update(index, { isWorkday: e.target.checked })}
+                    className="size-5 accent-accent-600"
+                  />
+                  {label}
+                </label>
+                {!day.isWorkday && <span className="text-sm text-slate-400">Día de descanso</span>}
+              </div>
+
+              {day.isWorkday && (
+                <>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <Field label="Hora de entrada" type="time" value={day.start} onChange={(e) => update(index, { start: e.target.value })} />
+                    <Field label="Hora de salida" type="time" value={day.end} onChange={(e) => update(index, { end: e.target.value })} />
+                    <Field
+                      label="Comida (minutos)"
+                      type="number"
+                      min={0}
+                      max={240}
+                      inputMode="numeric"
+                      value={day.meal}
+                      onChange={(e) => update(index, { meal: e.target.value })}
+                    />
+                    <Field
+                      label="Tolerancia (minutos)"
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      value={day.late}
+                      onChange={(e) => update(index, { late: e.target.value })}
+                    />
+                    <Field
+                      label="Falta después de (minutos)"
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      value={day.absence}
+                      onChange={(e) => update(index, { absence: e.target.value })}
+                    />
+                  </div>
+
+                  {problem ? (
+                    <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                      {label}: {problem}
+                    </p>
+                  ) : (
+                    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                      <span>
+                        Puntual hasta las <strong className="text-emerald-700">{timeAfter(day.start, Number(day.late))}</strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        retardo hasta las <strong className="text-amber-700">{timeAfter(day.start, Math.max(Number(day.absence) - 1, Number(day.late)))}</strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        falta desde las <strong className="text-red-700">{timeAfter(day.start, Number(day.absence))}</strong>
+                      </span>
+                      {Number(day.meal) > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Utensils className="size-3" aria-hidden="true" /> comida de {day.meal} min
+                          </span>
+                        </>
+                      )}
+                    </p>
+                  )}
+                </>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {!anyWorkday && <p className="text-sm text-amber-700">Marca al menos un día laboral.</p>}
+
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button type="submit" loading={saving} disabled={!name.trim() || hasProblem || !anyWorkday}>
+          {policy ? 'Guardar cambios' : 'Guardar política'}
+        </Button>
+      </div>
+    </form>
+  )
+}

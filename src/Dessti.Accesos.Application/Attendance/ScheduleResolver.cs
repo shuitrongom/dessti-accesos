@@ -1,0 +1,94 @@
+using Dessti.Accesos.Application.Abstractions;
+using Dessti.Accesos.Domain.Attendance;
+using Dessti.Accesos.Domain.Employees;
+using Dessti.Accesos.Domain.Services;
+
+namespace Dessti.Accesos.Application.Attendance;
+
+/// <summary>Horario efectivo de un empleado en un día laboral.</summary>
+/// <param name="Day">Horario del día; null si no tiene política (sin horario).</param>
+/// <param name="FromRoster">Viene del rol de turnos (tiene prioridad sobre la política del empleado).</param>
+public sealed record DaySchedule(DateOnly Date, PolicyDay? Day, Guid? PolicyId, bool FromRoster)
+{
+    public bool IsOvernight => Day is { IsOvernight: true };
+}
+
+/// <summary>
+/// Punto único que decide el horario de cada día y los límites del "día laboral":
+///   • Rol de turnos de la fecha (otra política o descanso) y, si no hay, la política del empleado.
+///   • El día laboral D va de las 00:00 de D a las 00:00 de D+1; si D es turno nocturno se extiende hasta las 12:00
+///     de D+1, y entonces D+1 empieza a esa hora. Así los días nunca se traslapan ni dejan huecos.
+/// Cachea políticas y turnos durante la petición.
+/// </summary>
+public sealed class ScheduleResolver(IAttendanceRepository attendance, IShiftRepository shifts)
+{
+    private readonly Dictionary<Guid, AttendancePolicy?> _policies = [];
+    private readonly Dictionary<(Guid, DateOnly), DaySchedule> _days = [];
+
+    public async Task<DaySchedule> ForAsync(Employee employee, DateOnly date, CancellationToken ct)
+    {
+        if (_days.TryGetValue((employee.Id, date), out var cached))
+        {
+            return cached;
+        }
+
+        DaySchedule schedule;
+        var assignment = await shifts.GetAsync(employee.Id, date, ct);
+        if (assignment is not null)
+        {
+            var day = assignment.PolicyId is { } assigned
+                ? (await PolicyAsync(assigned, ct))?.DayFor(date.DayOfWeek)
+                : new PolicyDay(date.DayOfWeek, false, TimeOnly.MinValue, TimeOnly.MinValue, 0, 0);
+            schedule = new DaySchedule(date, day, assignment.PolicyId, true);
+        }
+        else
+        {
+            var day = employee.PolicyId is { } policyId ? (await PolicyAsync(policyId, ct))?.DayFor(date.DayOfWeek) : null;
+            schedule = new DaySchedule(date, day, employee.PolicyId, false);
+        }
+
+        _days[(employee.Id, date)] = schedule;
+        return schedule;
+    }
+
+    /// <summary>Inicio y fin (exclusivo) del día laboral, en UTC.</summary>
+    public async Task<(DateTimeOffset StartUtc, DateTimeOffset EndUtc)> BoundsAsync(Employee employee, DateOnly date, TimeZoneInfo tz, CancellationToken ct)
+    {
+        var previous = await ForAsync(employee, date.AddDays(-1), ct);
+        var current = await ForAsync(employee, date, ct);
+        var start = previous.IsOvernight ? date.ToDateTime(AttendancePolicy.OvernightCutoff) : date.ToDateTime(TimeOnly.MinValue);
+        var end = current.IsOvernight ? date.AddDays(1).ToDateTime(AttendancePolicy.OvernightCutoff) : date.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        return (LocalDay.ToUtc(start, tz), LocalDay.ToUtc(end, tz));
+    }
+
+    /// <summary>Día laboral al que pertenece un instante: antes del mediodía, si ayer fue turno nocturno, cuenta para ayer.</summary>
+    public async Task<DateOnly> WorkDateOfAsync(Employee employee, DateTimeOffset utc, TimeZoneInfo tz, CancellationToken ct)
+    {
+        var local = TimeZoneInfo.ConvertTime(utc, tz).DateTime;
+        var calendar = DateOnly.FromDateTime(local);
+        if (TimeOnly.FromDateTime(local) < AttendancePolicy.OvernightCutoff && (await ForAsync(employee, calendar.AddDays(-1), ct)).IsOvernight)
+        {
+            return calendar.AddDays(-1);
+        }
+
+        return calendar;
+    }
+
+    /// <summary>Olvida lo cacheado (después de cambiar el rol de turnos o una política en la misma petición).</summary>
+    public void Invalidate()
+    {
+        _days.Clear();
+        _policies.Clear();
+    }
+
+    private async Task<AttendancePolicy?> PolicyAsync(Guid id, CancellationToken ct)
+    {
+        if (!_policies.TryGetValue(id, out var policy))
+        {
+            policy = await attendance.GetPolicyAsync(id, ct);
+            _policies[id] = policy;
+        }
+
+        return policy;
+    }
+}

@@ -1,0 +1,32 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.log
+logs/
+
+## Secretos: nunca versionar
+appsettings.Production.json
+appsettings.*.local.json
+secrets.json
+.env
+.env.*
+*.pfx
+*.key
+
+## Node / frontend
+node_modules/
+dist/
+.vite/
+coverage/
+
+## Paquetes de despliegue
+artifacts/
+src/Dessti.Accesos.Api/wwwroot/
+
+## IDE
+.idea/
+*.swp

@@ -1,0 +1,314 @@
+using Dessti.Accesos.Domain.Common;
+
+namespace Dessti.Accesos.Domain.Tenants;
+
+/// <summary>Empresa cliente. Todos los datos de negocio cuelgan de un tenant.</summary>
+public sealed class Tenant : Entity
+{
+    public const decimal MaxBillingAmount = 10_000_000m;
+    public const int MaxReasonLength = 300;
+
+    private Tenant()
+    {
+        Name = string.Empty;
+        TimeZoneId = string.Empty;
+    }
+
+    public string Name { get; private set; }
+
+    /// <summary>Identificador de zona horaria (por ejemplo America/Mexico_City). Define el "día laboral" local.</summary>
+    public string TimeZoneId { get; private set; }
+
+    /// <summary>Periodicidad de cobro vigente.</summary>
+    public BillingCycle BillingCycle { get; private set; } = BillingCycle.Monthly;
+
+    /// <summary>Monto que se cobra en cada periodo (o una sola vez, si es de por vida).</summary>
+    public decimal BillingAmount { get; private set; }
+
+    /// <summary>Fecha desde la que rige el esquema vigente; los cobros se calculan a partir de ella.</summary>
+    public DateOnly BillingStartDate { get; private set; }
+
+    /// <summary>Equivalente mensual del esquema vigente (cero para el pago único).</summary>
+    public decimal MonthlyEquivalent => BillingCycles.MonthlyEquivalent(BillingCycle, BillingAmount);
+
+    /// <summary>Colores de la empresa. Arrancan con los de Dess-Ti (azul de su logo) hasta que la empresa elige los suyos.</summary>
+    public string PrimaryColor { get; private set; } = "#1E3A8A";
+    public string AccentColor { get; private set; } = "#60A5FA";
+    /// <summary>Momento en que se subió el logo vigente; null si la empresa no tiene logo.</summary>
+    public DateTimeOffset? LogoUpdatedAtUtc { get; private set; }
+
+    public bool HasLogo => LogoUpdatedAtUtc is not null;
+
+    public const int MaxEmployeeLimit = 100_000;
+
+    /// <summary>Empleados activos que permite el plan contratado; null = sin límite.</summary>
+    public int? EmployeeLimit { get; private set; }
+
+    public Result SetEmployeeLimit(int? limit)
+    {
+        if (limit is < 1 or > MaxEmployeeLimit)
+        {
+            return new Error("tenant.employee_limit_invalid", $"El límite debe estar entre 1 y {MaxEmployeeLimit:N0} empleados, o quedar sin límite.");
+        }
+
+        EmployeeLimit = limit;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Verifica que el plan admita <paramref name="adding"/> empleados activos más. Bajar el límite por debajo
+    /// de los activos no da de baja a nadie: solo impide sumar más.
+    /// </summary>
+    public Result CanAddEmployees(int currentActive, int adding)
+    {
+        if (EmployeeLimit is not { } limit || currentActive + adding <= limit)
+        {
+            return Result.Success();
+        }
+
+        var available = Math.Max(0, limit - currentActive);
+        return Error.Conflict(
+            "tenant.employee_limit_reached",
+            available == 0
+                ? $"Tu plan permite {limit} empleados activos y ya los tienes todos. Pide a Dess-Ti ampliar tu plan o da de baja a alguien."
+                : $"Tu plan permite {limit} empleados activos: solo puedes sumar {available} más. Pide a Dess-Ti ampliar tu plan.");
+    }
+
+    public bool IsActive { get; private set; } = true;
+    public DateTimeOffset CreatedAtUtc { get; private set; }
+    public DateTimeOffset? SuspendedAtUtc { get; private set; }
+
+    public static Result<Tenant> Create(
+        string name,
+        string timeZoneId,
+        DateTimeOffset nowUtc,
+        BillingCycle billingCycle = BillingCycle.Monthly,
+        decimal billingAmount = 0,
+        DateOnly? billingStartDate = null)
+    {
+        if (CheckName(name) is { } nameError)
+        {
+            return nameError;
+        }
+
+        if (CheckBilling(billingCycle, billingAmount) is { } billingError)
+        {
+            return billingError;
+        }
+
+        try
+        {
+            _ = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return new Error("tenant.timezone_invalid", "La zona horaria no es válida.");
+        }
+
+        return new Tenant
+        {
+            Name = name.Trim(),
+            TimeZoneId = timeZoneId,
+            BillingCycle = billingCycle,
+            BillingAmount = billingAmount,
+            BillingStartDate = billingStartDate ?? DateOnly.FromDateTime(nowUtc.UtcDateTime),
+            CreatedAtUtc = nowUtc,
+        };
+    }
+
+    /// <summary>Primer registro del historial de cobro, al dar de alta la empresa.</summary>
+    public BillingChange RecordInitialBilling(Guid? changedByUserId, DateTimeOffset nowUtc) =>
+        BillingChange.Create(Id, null, null, BillingCycle, BillingAmount, BillingStartDate, "Alta de la empresa", changedByUserId, nowUtc);
+
+    /// <summary>
+    /// Cambia el esquema de cobro. El nuevo esquema rige desde <paramref name="effectiveFrom"/>,
+    /// que pasa a ser la base para calcular los siguientes cobros. Devuelve el registro para el historial.
+    /// </summary>
+    public Result<BillingChange> ChangeBilling(
+        BillingCycle cycle,
+        decimal amount,
+        DateOnly effectiveFrom,
+        string? reason,
+        Guid? changedByUserId,
+        DateTimeOffset nowUtc)
+    {
+        if (CheckBilling(cycle, amount) is { } billingError)
+        {
+            return billingError;
+        }
+
+        var today = DateOnly.FromDateTime(nowUtc.UtcDateTime);
+        if (effectiveFrom < DateOnly.FromDateTime(CreatedAtUtc.UtcDateTime) || effectiveFrom > today.AddYears(1))
+        {
+            return new Error("tenant.billing_date_invalid", "La fecha de inicio debe estar entre el alta de la empresa y un año en el futuro.");
+        }
+
+        if (reason is { Length: > MaxReasonLength })
+        {
+            return new Error("tenant.billing_reason_too_long", $"El motivo admite como máximo {MaxReasonLength} caracteres.");
+        }
+
+        if (cycle == BillingCycle && amount == BillingAmount && effectiveFrom == BillingStartDate)
+        {
+            return Error.Conflict("tenant.billing_unchanged", "El esquema de cobro no tiene cambios.");
+        }
+
+        var change = BillingChange.Create(Id, BillingCycle, BillingAmount, cycle, amount, effectiveFrom, reason, changedByUserId, nowUtc);
+        BillingCycle = cycle;
+        BillingAmount = amount;
+        BillingStartDate = effectiveFrom;
+        return change;
+    }
+
+    /// <summary>Próximo cobro en o después de la fecha dada; null si no habrá más cobros.</summary>
+    public DateOnly? NextChargeDate(DateOnly from) => BillingCycles.NextCharge(BillingCycle, BillingStartDate, from);
+
+    public Result Rename(string name)
+    {
+        if (CheckName(name) is { } nameError)
+        {
+            return nameError;
+        }
+
+        Name = name.Trim();
+        return Result.Success();
+    }
+
+    /// <summary>Suspende la empresa: sus usuarios dejan de poder iniciar sesión.</summary>
+    public void Suspend(DateTimeOffset nowUtc)
+    {
+        if (!IsActive)
+        {
+            return;
+        }
+
+        IsActive = false;
+        SuspendedAtUtc = nowUtc;
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+        SuspendedAtUtc = null;
+    }
+
+    /// <summary>
+    /// Cambia los colores de la empresa. El principal debe permitir leer texto blanco encima y el de acento
+    /// debe distinguirse sobre el principal; así ninguna combinación deja la interfaz ilegible.
+    /// </summary>
+    public Result UpdateBranding(string primaryColor, string accentColor)
+    {
+        if (!BrandColors.IsHex(primaryColor) || !BrandColors.IsHex(accentColor))
+        {
+            return new Error("tenant.color_invalid", "Los colores deben tener formato #RRGGBB.");
+        }
+
+        if (BrandColors.Contrast(primaryColor, "#FFFFFF") < BrandColors.MinTextContrast)
+        {
+            return new Error(
+                "tenant.primary_low_contrast",
+                "El color principal es muy claro: el texto blanco no se leería bien encima. Elige un tono más oscuro.");
+        }
+
+        if (BrandColors.Contrast(accentColor, primaryColor) < BrandColors.MinGraphicContrast)
+        {
+            return new Error(
+                "tenant.accent_low_contrast",
+                "El color de acento se confunde con el principal. Elige un tono más brillante o con más contraste.");
+        }
+
+        PrimaryColor = BrandColors.Normalize(primaryColor);
+        AccentColor = BrandColors.Normalize(accentColor);
+        return Result.Success();
+    }
+
+    public const int MaxEmailTextLength = 1000;
+
+    /// <summary>Mensaje propio de la empresa en el correo de bienvenida (null = texto estándar).</summary>
+    public string? WelcomeEmailText { get; private set; }
+
+    /// <summary>Mensaje propio cuando un administrador restablece o reactiva el acceso con contraseña temporal.</summary>
+    public string? PasswordEmailText { get; private set; }
+
+    /// <summary>Mensaje propio cuando se da de baja el acceso de un empleado.</summary>
+    public string? AccessSuspendedEmailText { get; private set; }
+
+    /// <summary>
+    /// Personaliza los textos de los correos. Son texto plano (se escapan al armar el HTML) para que nadie
+    /// pueda inyectar enlaces o código en correos que salen a nombre de la empresa.
+    /// </summary>
+    public Result UpdateEmailTexts(string? welcome, string? password, string? suspended)
+    {
+        foreach (var text in new[] { welcome, password, suspended })
+        {
+            if (text is { Length: > MaxEmailTextLength })
+            {
+                return new Error("tenant.email_text_too_long", $"Cada mensaje admite como máximo {MaxEmailTextLength} caracteres.");
+            }
+        }
+
+        WelcomeEmailText = Clean(welcome);
+        PasswordEmailText = Clean(password);
+        AccessSuspendedEmailText = Clean(suspended);
+        return Result.Success();
+
+        static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+    }
+
+    public const int MinGpsAccuracyLimit = 20;
+    public const int MaxGpsAccuracyLimit = 2000;
+
+    /// <summary>
+    /// Precisión mínima del GPS para registrar en zonas estrictas (metros). Una lectura de ±2 km podría "caer"
+    /// dentro de la geocerca por casualidad; por encima de este límite el intento se rechaza.
+    /// </summary>
+    public int MaxGpsAccuracyMeters { get; private set; } = 150;
+
+    /// <summary>Solo se aceptan registros desde equipos autorizados (el primero de cada empleado queda vinculado).</summary>
+    public bool RequireApprovedDevices { get; private set; }
+
+    /// <summary>Recordatorio por correo a quien no registró su entrada a tiempo.</summary>
+    public bool SendCheckInReminders { get; private set; } = true;
+
+    /// <summary>Resumen semanal por correo para administradores y supervisores.</summary>
+    public bool SendWeeklySummary { get; private set; } = true;
+
+    public Result UpdateSecuritySettings(int maxGpsAccuracyMeters, bool requireApprovedDevices, bool sendCheckInReminders, bool sendWeeklySummary)
+    {
+        if (maxGpsAccuracyMeters is < MinGpsAccuracyLimit or > MaxGpsAccuracyLimit)
+        {
+            return new Error("tenant.gps_accuracy_invalid", $"La precisión mínima debe estar entre {MinGpsAccuracyLimit} y {MaxGpsAccuracyLimit} metros.");
+        }
+
+        MaxGpsAccuracyMeters = maxGpsAccuracyMeters;
+        RequireApprovedDevices = requireApprovedDevices;
+        SendCheckInReminders = sendCheckInReminders;
+        SendWeeklySummary = sendWeeklySummary;
+        return Result.Success();
+    }
+
+    /// <summary>Registra que el logo cambió; la fecha sirve para invalidar la caché del navegador.</summary>
+    public void MarkLogoUpdated(DateTimeOffset nowUtc) => LogoUpdatedAtUtc = nowUtc;
+
+    public void ClearLogo() => LogoUpdatedAtUtc = null;
+
+    private static Error? CheckName(string name) =>
+        string.IsNullOrWhiteSpace(name) ? new Error("tenant.name_required", "El nombre de la empresa es obligatorio.") : null;
+
+    private static Error? CheckBilling(BillingCycle cycle, decimal amount)
+    {
+        if (!BillingCycles.IsDefined(cycle))
+        {
+            return new Error("tenant.billing_cycle_invalid", "La periodicidad de cobro no es válida.");
+        }
+
+        if (amount < 0 || amount > MaxBillingAmount)
+        {
+            return new Error("tenant.billing_amount_invalid", $"El monto debe estar entre 0 y {MaxBillingAmount:N0}.");
+        }
+
+        return decimal.Round(amount, 2) != amount
+            ? new Error("tenant.billing_amount_invalid", "El monto admite como máximo dos decimales.")
+            : null;
+    }
+}

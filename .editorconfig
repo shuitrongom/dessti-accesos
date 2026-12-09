@@ -1,0 +1,40 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,yml,yaml,csproj,props,targets}]
+indent_size = 2
+
+[*.cs]
+dotnet_sort_system_directives_first = true
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_for_built_in_types = true:suggestion
+dotnet_style_qualification_for_field = false:suggestion
+
+# Reglas del analizador desactivadas de forma deliberada:
+# - CA1716: "Error" es el nombre natural del tipo de error de negocio.
+# - CA1000/CA2225: el patrón Result<T> usa fábricas estáticas y conversiones implícitas.
+# - CA1062: la validación de nulos la cubre el sistema de tipos anulables (Nullable=enable).
+# - CA1848: LoggerMessage en cada log es excesivo para este tamaño de sistema.
+# - CA1031: los límites del sistema (middleware, jobs) capturan Exception de forma intencional.
+# - CA1812: las clases instanciadas por DI se marcan como no usadas.
+# - CA1002/CA1819/CA1056/CA1054/CA1008: reglas de diseño de API pública que no aplican a una aplicación (no es una librería).
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1000.severity = none
+dotnet_diagnostic.CA2225.severity = none
+dotnet_diagnostic.CA1062.severity = none
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+dotnet_diagnostic.CA1031.severity = none
+dotnet_diagnostic.CA1812.severity = none
+dotnet_diagnostic.CA1002.severity = none
+dotnet_diagnostic.CA1819.severity = none
+dotnet_diagnostic.CA1056.severity = none
+dotnet_diagnostic.CA1054.severity = none
+dotnet_diagnostic.CA1008.severity = none

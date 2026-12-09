@@ -1,0 +1,6 @@
+[*.cs]
+# Código autogenerado por EF Core: no se edita a mano ni se analiza.
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+dotnet_diagnostic.IDE0161.severity = none
+dotnet_diagnostic.CA1861.severity = none
