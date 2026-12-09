@@ -401,7 +401,29 @@ internal sealed class AuthService(
 
     private const int ResetTokenMinutes = 30;
 
-    public async Task<PasswordResetRequest?> BeginPasswordResetAsync(string email, CancellationToken ct)
+    // Sin caracteres que se confundan al leer o escribir (0/O, 1/I/L).
+    private const string CodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    private const int CodeLength = 8;
+
+    private static string NewShortCode()
+    {
+        var chars = new char[CodeLength];
+        for (var i = 0; i < chars.Length; i++)
+        {
+            chars[i] = CodeAlphabet[RandomNumberGenerator.GetInt32(CodeAlphabet.Length)];
+        }
+
+        return new string(chars);
+    }
+
+    /// <summary>Los códigos cortos se escriben a mano: se ignoran guiones, espacios y mayúsculas. Los enlaces largos no se tocan.</summary>
+    private static string NormalizeResetToken(string token)
+    {
+        var trimmed = token.Trim();
+        return trimmed.Length <= 16 ? new string(trimmed.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant() : trimmed;
+    }
+
+    public async Task<PasswordResetRequest?> BeginPasswordResetAsync(string email, CancellationToken ct, bool shortCode = false)
     {
         var user = await users.FindByEmailAsync(email.Trim());
         if (user is null || !user.IsActive || !await TenantIsActiveAsync(user, ct))
@@ -418,8 +440,9 @@ internal sealed class AuthService(
             token.UsedAtUtc = now;
         }
 
-        var raw = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48))
-            .Replace('+', '-').Replace('/', '_').TrimEnd('=');
+        var raw = shortCode
+            ? NewShortCode()
+            : Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
         db.PasswordResetTokens.Add(new PasswordResetToken
         {
             UserId = user.Id,
@@ -453,9 +476,9 @@ internal sealed class AuthService(
 
     public async Task<Result> ResetPasswordAsync(string token, string newPassword, string? ipAddress, CancellationToken ct)
     {
-        var invalid = new Error("auth.reset_invalid", "El enlace no es válido o ya venció. Solicita uno nuevo.");
+        var invalid = new Error("auth.reset_invalid", "El enlace o el código no es válido o ya venció. Solicita uno nuevo.");
         var now = clock.GetUtcNow();
-        var hash = Hash(token);
+        var hash = Hash(NormalizeResetToken(token));
 
         var stored = await db.PasswordResetTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
         if (stored is null || !stored.IsUsable(now))

@@ -389,7 +389,7 @@ export interface AuditEntry {
 /* ───────────── Historial de accesos (bitácora) ───────────── */
 
 export type MovementOutcome = 'Accepted' | 'Rejected'
-export type AccessRejection = 'OutsideGeofence' | 'LocationRequired' | 'InvalidSequence' | 'LowAccuracy' | 'UnapprovedDevice' | 'InvalidKioskCode' | 'MockedLocation'
+export type AccessRejection = 'OutsideGeofence' | 'LocationRequired' | 'InvalidSequence' | 'LowAccuracy' | 'UnapprovedDevice' | 'InvalidKioskCode' | 'MockedLocation' | 'SelfieRequired'
 
 export interface AccessMovement {
   id: string

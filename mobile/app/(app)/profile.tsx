@@ -1,7 +1,10 @@
 import Constants from 'expo-constants'
 import { LinearGradient } from 'expo-linear-gradient'
+import { useQuery } from '@tanstack/react-query'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Linking, Pressable, Switch, Text, TextInput, View } from 'react-native'
+import { faceStatusKey, getFaceStatus } from '../../src/api/face'
 import { API_URL } from '../../src/api/config'
 import { api, ApiError } from '../../src/api/client'
 import { useAuth } from '../../src/auth/AuthContext'
@@ -36,6 +39,7 @@ function Row({ icon, title, hint, right }: { icon: IconName; title: string; hint
 
 export default function ProfileScreen() {
   const { user, logout, biometricAvailable, biometricEnabled, setBiometricEnabled, reloadUser } = useAuth()
+  const face = useQuery({ queryKey: faceStatusKey, queryFn: getFaceStatus })
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
@@ -102,6 +106,20 @@ export default function ProfileScreen() {
             right={<Switch value={biometricEnabled} onValueChange={(v) => void setBiometricEnabled(v)} trackColor={{ true: colors.primary }} />}
           />
         ) : null}
+        <Row
+          icon="scan-outline"
+          title="Selfie de verificación"
+          hint={
+            face.data?.expiresAtUtc
+              ? `Vigente hasta el ${new Date(face.data.expiresAtUtc).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}`
+              : 'Pendiente'
+          }
+          right={
+            <Pressable onPress={() => router.push('/enroll?renew=1')} hitSlop={10}>
+              <Text style={{ color: colors.accent, fontWeight: '700' }}>Renovar</Text>
+            </Pressable>
+          }
+        />
         <Row icon="lock-closed-outline" title="Contraseña" hint="Mínimo 12 caracteres." />
         {open ? (
           <View style={{ gap: 10 }}>

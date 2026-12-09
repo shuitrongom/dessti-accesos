@@ -68,6 +68,7 @@ internal sealed class ReportGenerator : IReportGenerator
         [AccessRejection.UnapprovedDevice] = "Equipo no autorizado",
         [AccessRejection.InvalidKioskCode] = "Código de kiosco inválido",
     [AccessRejection.MockedLocation] = "Ubicación simulada",
+    [AccessRejection.SelfieRequired] = "Sin selfie vigente",
     };
 
     public ReportFile AccessHistoryExcel(AccessHistoryReportData data)

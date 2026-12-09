@@ -30,7 +30,8 @@ async function installationId(): Promise<string> {
 export async function getUserAgent(): Promise<string> {
   if (userAgent) return userAgent
   const os = Platform.OS === 'ios' ? 'iOS' : 'Android'
-  const model = (Device.modelName ?? Device.deviceName ?? 'Teléfono').replace(/[;()]/g, ' ').trim()
+  // Los encabezados HTTP solo admiten ASCII: un acento o un espacio especial en el nombre del equipo haría fallar toda petición.
+  const model = (Device.modelName ?? 'Telefono').replace(/[^\x20-\x7E]/g, ' ').replace(/[;()]/g, ' ').replace(/\s+/g, ' ').trim() || 'Telefono'
   const version = Constants.expoConfig?.version ?? '1.0.0'
   userAgent = `DesstiAccesosApp/${version} (${os} ${String(Platform.Version)}; ${model}; id=${await installationId()})`
   return userAgent

@@ -34,17 +34,41 @@ public sealed class PasswordResetService(
     IAppUrlProvider urls,
     ILogger<PasswordResetService> logger)
 {
-    public async Task RequestAsync(ForgotPasswordCommand command, CancellationToken ct)
+    /// <param name="forApp">
+    /// true cuando la pide la app móvil: el correo lleva un código corto que se escribe dentro de la app
+    /// (sin salir a un navegador). En la web sigue siendo un enlace.
+    /// </param>
+    public async Task RequestAsync(ForgotPasswordCommand command, CancellationToken ct, bool forApp = false)
     {
-        var request = await auth.BeginPasswordResetAsync(command.Email.Trim(), ct);
+        var request = await auth.BeginPasswordResetAsync(command.Email.Trim(), ct, forApp);
         if (request is null)
         {
             return;
         }
 
         var companyName = request.CompanyName ?? "Dessti Accesos";
-        var resetUrl = urls.PasswordResetUrl(request.Token);
-        var message = composer.PasswordReset(request.Email, request.DisplayName ?? string.Empty, companyName, resetUrl, request.ExpiresMinutes);
+        EmailMessage message;
+        if (forApp)
+        {
+            var code = request.Token.Length == 8 ? $"{request.Token[..4]}-{request.Token[4..]}" : request.Token;
+            message = composer.Notice(
+                request.Email,
+                request.DisplayName ?? string.Empty,
+                "Tu código para restablecer la contraseña",
+                "Código de verificación",
+                [
+                    $"Escribe este código en la app de {companyName} para crear una nueva contraseña.",
+                    $"Vence en {request.ExpiresMinutes} minutos y solo sirve una vez. Si no lo solicitaste, ignora este correo: tu contraseña no cambia.",
+                ],
+                [("Código", code)],
+                null,
+                null);
+        }
+        else
+        {
+            var resetUrl = urls.PasswordResetUrl(request.Token);
+            message = composer.PasswordReset(request.Email, request.DisplayName ?? string.Empty, companyName, resetUrl, request.ExpiresMinutes);
+        }
 
         if (!await email.SendAsync(message, ct))
         {

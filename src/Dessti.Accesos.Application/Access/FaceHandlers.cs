@@ -37,6 +37,9 @@ public sealed record SelfieDto(Guid Id);
 
 public sealed record SelfieReviewDto(Guid Id, FaceReview Review);
 
+/// <param name="LivenessPassed">Prueba de vida del teléfono: true superada, false fallida, null no realizada.</param>
+public sealed record SelfieInfoDto(Guid Id, DateTimeOffset TakenAtUtc, FaceReview Review, double? MatchScore, bool? LivenessPassed);
+
 public sealed record FaceImage(byte[] Content, string ContentType);
 
 /// <summary>
@@ -180,6 +183,15 @@ public sealed class FaceHandlers(
 
     public async Task<FaceImage?> GetMovementSelfieAsync(Guid movementId, CancellationToken ct) =>
         await ImageOfAsync(await faces.GetSelfieOfMovementAsync(movementId, ct), ct);
+
+    /// <summary>Datos de la selfie de un movimiento (para revisarla); null si no existe o no la puede ver.</summary>
+    public async Task<SelfieInfoDto?> GetMovementSelfieInfoAsync(Guid movementId, CancellationToken ct)
+    {
+        var selfie = await faces.GetSelfieOfMovementAsync(movementId, ct);
+        return selfie is not null && await scope.CanSeeAsync(selfie.EmployeeId, ct)
+            ? new SelfieInfoDto(selfie.Id, selfie.TakenAtUtc, selfie.Review, selfie.MatchScore, selfie.LivenessPassed)
+            : null;
+    }
 
     private async Task<FaceImage?> ImageOfAsync(AccessSelfie? selfie, CancellationToken ct) =>
         selfie is not null && await scope.CanSeeAsync(selfie.EmployeeId, ct) ? new FaceImage(selfie.Content, selfie.ContentType) : null;

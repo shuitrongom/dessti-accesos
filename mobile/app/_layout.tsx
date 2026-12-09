@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import * as Notifications from 'expo-notifications'
 import { router, Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
@@ -15,7 +15,13 @@ const queryClient = new QueryClient({
 
 function Gate() {
   const { status } = useAuth()
+  const client = useQueryClient()
   const lastResponse = Notifications.useLastNotificationResponse()
+
+  // Al cerrar sesión no se conserva nada en memoria (selfie, estado facial, historial).
+  useEffect(() => {
+    if (status === 'signedOut') client.clear()
+  }, [status, client])
 
   // Al tocar una notificación se abre la pantalla correspondiente (solo con sesión activa).
   useEffect(() => {
@@ -34,6 +40,7 @@ function Gate() {
     <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#071233' } }}>
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen name="(app)" />
+        <Stack.Screen name="enroll" options={{ gestureEnabled: false, animation: 'fade' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'locked'}>
         <Stack.Screen name="locked" />

@@ -88,4 +88,68 @@ public class PasswordResetTests
             }
         }
     }
+
+    [Fact]
+    public async Task Restablecer_con_codigo_corto_de_la_app_acepta_guion_y_minusculas_y_sirve_una_sola_vez()
+    {
+        if (ConnectionString is not { Length: > 0 } cs)
+        {
+            return;
+        }
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Default"] = cs,
+                ["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48)),
+                ["ASPNETCORE_ENVIRONMENT"] = "Development",
+                ["Jobs:AttendanceClosingEnabled"] = "false",
+                ["Jobs:RemindersEnabled"] = "false",
+            })
+            .Build();
+
+        var services = new ServiceCollection().AddLogging();
+        services.AddInfrastructure(configuration);
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var auth = scope.ServiceProvider.GetRequiredService<IAuthService>();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var email = $"codigo-{Guid.NewGuid():N}@prueba.test";
+        const string oldPassword = "Prueba-Segura-2026!";
+        const string newPassword = "Nueva-Segura-2027#";
+        var created = await auth.CreateUserAsync(new NewUser(null, email, oldPassword, Roles.SuperAdmin, null), CancellationToken.None);
+        if (created.IsFailure && created.Error!.Code == "auth.role_invalid")
+        {
+            return;
+        }
+
+        Assert.True(created.IsSuccess, created.Error?.Message);
+        var userId = created.Value;
+        try
+        {
+            var request = await auth.BeginPasswordResetAsync(email, CancellationToken.None, shortCode: true);
+            Assert.NotNull(request);
+            Assert.Equal(8, request.Token.Length);
+
+            // Como lo escribe una persona: con guion, en minúsculas y con espacios.
+            var typed = $" {request.Token[..4].ToLowerInvariant()}-{request.Token[4..].ToLowerInvariant()} ";
+            var reset = await auth.ResetPasswordAsync(typed, newPassword, null, CancellationToken.None);
+            Assert.True(reset.IsSuccess, reset.Error?.Message);
+            Assert.True((await auth.LoginAsync(email, newPassword, null, CancellationToken.None)).IsSuccess);
+
+            Assert.Equal("auth.reset_invalid", (await auth.ResetPasswordAsync(request.Token, "Otra-Segura-2028$", null, CancellationToken.None)).Error!.Code);
+            Assert.Equal("auth.reset_invalid", (await auth.ResetPasswordAsync("ZZZZ-9999", "Otra-Segura-2028$", null, CancellationToken.None)).Error!.Code);
+        }
+        finally
+        {
+            db.PasswordResetTokens.RemoveRange(await db.PasswordResetTokens.Where(t => t.UserId == userId).ToListAsync());
+            await db.SaveChangesAsync();
+            if (await users.FindByIdAsync(userId.ToString()) is { } user)
+            {
+                await users.DeleteAsync(user);
+            }
+        }
+    }
 }

@@ -149,6 +149,7 @@ internal static class AuthEndpoints
             ForgotPasswordCommand command,
             IValidator<ForgotPasswordCommand> validator,
             PasswordResetService service,
+            HttpContext http,
             CancellationToken ct) =>
         {
             if (await validator.CheckAsync(command, ct) is { } invalid)
@@ -156,7 +157,11 @@ internal static class AuthEndpoints
                 return invalid;
             }
 
-            await service.RequestAsync(command, ct);
+            // El código en el correo solo lo entiende la app 1.1.0 o posterior; las anteriores y la web siguen recibiendo el enlace.
+            var codeFlow = IsMobile(http)
+                && Dessti.Accesos.Domain.Access.DeviceInfo.TryGetAppVersion(http.Request.Headers.UserAgent.ToString(), out var appVersion)
+                && appVersion >= new Version(1, 1, 0);
+            await service.RequestAsync(command, ct, codeFlow);
             return Results.Accepted();
         }).AllowAnonymous();
 

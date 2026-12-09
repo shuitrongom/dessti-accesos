@@ -427,7 +427,7 @@ internal sealed class FakeAuth : IAuthService
             ? Dessti.Accesos.Domain.Common.Result.Failure(new Dessti.Accesos.Domain.Common.Error("auth.password_weak", "Contraseña débil."))
             : Dessti.Accesos.Domain.Common.Result.Success());
 
-    public Task<PasswordResetRequest?> BeginPasswordResetAsync(string email, CancellationToken ct) =>
+    public Task<PasswordResetRequest?> BeginPasswordResetAsync(string email, CancellationToken ct, bool shortCode = false) =>
         Task.FromResult<PasswordResetRequest?>(null);
 
     public Task<Dessti.Accesos.Domain.Common.Result> ResetPasswordAsync(string token, string newPassword, string? ipAddress, CancellationToken ct) =>

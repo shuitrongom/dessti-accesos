@@ -12,6 +12,17 @@ export interface Me {
   photoVersion?: string | null
 }
 
+export interface FaceStatus {
+  enrolled: boolean
+  needsEnrollment: boolean
+  /** "first": nunca se ha enrolado. "expired": venció a los 90 días. */
+  reason: 'first' | 'expired' | null
+  enrolledAtUtc: string | null
+  expiresAtUtc: string | null
+  validityDays: number
+  consentVersion: string
+}
+
 export interface MobileAuthResponse {
   accessToken: string
   expiresAtUtc: string
@@ -66,6 +77,7 @@ export interface RegisterAccessInput {
   accuracyMeters?: number | null
   kioskCode?: string | null
   locationMocked?: boolean
+  selfieId?: string
   source: 'Mobile'
 }
 

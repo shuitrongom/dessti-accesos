@@ -34,6 +34,12 @@ internal sealed class MailKitEmailSender(IOptions<EmailOptions> options, ILogger
                 "Development", StringComparison.OrdinalIgnoreCase);
             logger.Log(isDev ? LogLevel.Information : LogLevel.Warning,
                 "[Correo simulado] Para: {Email} · Asunto: {Subject}", message.ToEmail, message.Subject);
+            if (isDev)
+            {
+                // Solo en desarrollo: permite probar códigos y enlaces sin enviar correo real.
+                logger.LogInformation("[Correo simulado] Contenido:\n{Body}", message.TextBody);
+            }
+
             return true;
         }
 

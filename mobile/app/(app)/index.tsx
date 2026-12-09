@@ -8,6 +8,8 @@ import type { AccessEvent, AccessKind, AttendanceReport, RegisterAccessInput, To
 import { useAuth } from '../../src/auth/AuthContext'
 import { attendanceStats, duration, greeting, hhmm, longDate, rangeDates, shortTime } from '../../src/lib/format'
 import { acquireFix, distanceMeters, signalQuality, useLiveLocation, type LocationState } from '../../src/lib/location'
+import { faceStatusKey, uploadSelfie } from '../../src/api/face'
+import { FaceCapture, type CapturedFace } from '../../src/ui/FaceCapture'
 import { ErrorText, GlassCard, Hero, Icon, Notice, Page, PrimaryButton, Ring, SectionTitle, StatCard } from '../../src/ui/components'
 import { colors, kindIcons, kindLabels, statusInfo } from '../../src/ui/theme'
 
@@ -146,6 +148,9 @@ export default function HomeScreen() {
   )
   const live = useLiveLocation(focused)
 
+  const [capturing, setCapturing] = useState<AccessKind | null>(null)
+
+  // Cada movimiento (entrada, comida, regreso y salida) lleva una selfie verificada en vivo.
   const punch = (kind: AccessKind) => {
     setErrorText(null)
     setMessage(null)
@@ -153,7 +158,7 @@ export default function HomeScreen() {
       void live.request()
       return
     }
-    register.mutate(kind)
+    setCapturing(kind)
   }
 
   const today = useQuery({ queryKey: ['today'], queryFn: () => api<TodayAccess>('/api/access/today') })
@@ -165,9 +170,13 @@ export default function HomeScreen() {
   })
 
   const register = useMutation({
-    mutationFn: async (kind: AccessKind) => {
-      setLocating('Buscando tu ubicación…')
-      const fix = await acquireFix({ onProgress: (accuracy) => setLocating(`Afinando GPS… ±${Math.round(accuracy)} m`) })
+    mutationFn: async ({ kind, face }: { kind: AccessKind; face: CapturedFace }) => {
+      // La selfie se sube mientras el GPS afina la ubicación: se ahorra tiempo al empleado.
+      setLocating('Verificando selfie y ubicación…')
+      const [selfie, fix] = await Promise.all([
+        uploadSelfie(face.base64, face.liveness),
+        acquireFix({ onProgress: (accuracy) => setLocating(`Afinando GPS… ±${Math.round(accuracy)} m`) }),
+      ])
       setLocating('Registrando…')
       return api<{ withinGeofence: boolean | null }>('/api/access', {
         method: 'POST',
@@ -178,11 +187,12 @@ export default function HomeScreen() {
           longitude: fix.longitude,
           accuracyMeters: fix.accuracyMeters,
           locationMocked: fix.mocked,
+          selfieId: selfie.id,
         } satisfies RegisterAccessInput,
       })
     },
     onSettled: () => setLocating(null),
-    onSuccess: async (result, kind) => {
+    onSuccess: async (result, { kind }) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       const outside = result.withinGeofence === false
       setMessage({ type: outside ? 'warn' : 'ok', text: `${kindLabels[kind]} registrada${outside ? ', pero fuera de tu zona de trabajo' : ''}.` })
@@ -192,6 +202,10 @@ export default function HomeScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
       setMessage(null)
       setErrorText(e instanceof Error && e.message ? e.message : 'No se pudo registrar. Intenta de nuevo.')
+      // La selfie de referencia venció o falta: se vuelve a pedir (la pantalla de enrolamiento toma el control).
+      if (e instanceof ApiError && e.code === 'face.enrollment_required') {
+        void client.invalidateQueries({ queryKey: faceStatusKey })
+      }
     },
   })
 
@@ -219,6 +233,21 @@ export default function HomeScreen() {
       return { key, date: d, day: days.get(key) }
     })
   }, [monthReport.data])
+
+  if (capturing) {
+    return (
+      <FaceCapture
+        title={`Selfie: ${kindLabels[capturing].toLowerCase()}`}
+        subtitle="Verificamos que eres tú"
+        onCancel={() => setCapturing(null)}
+        onCaptured={(face) => {
+          const kind = capturing
+          setCapturing(null)
+          register.mutate({ kind, face })
+        }}
+      />
+    )
+  }
 
   const hh = Math.floor(worked / 3600000)
   const mm = Math.floor((worked % 3600000) / 60000)

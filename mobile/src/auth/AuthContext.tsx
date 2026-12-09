@@ -26,18 +26,29 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null)
 
+/** Nunca lanza: si el sistema falla al consultar Face ID o la huella, se trata como "no disponible". */
 async function biometricsSupported(): Promise<boolean> {
-  const [hardware, enrolled] = await Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync()])
-  return hardware && enrolled
+  try {
+    const [hardware, enrolled] = await Promise.all([LocalAuthentication.hasHardwareAsync(), LocalAuthentication.isEnrolledAsync()])
+    return hardware && enrolled
+  } catch {
+    return false
+  }
 }
 
+/** Face ID, huella o, si el equipo no los tiene disponibles, el código del teléfono (nunca deja al empleado sin forma de entrar). */
 async function promptBiometric(reason: string): Promise<boolean> {
-  const result = await LocalAuthentication.authenticateAsync({
-    promptMessage: reason,
-    cancelLabel: 'Cancelar',
-    disableDeviceFallback: false,
-  })
-  return result.success
+  try {
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: reason,
+      cancelLabel: 'Cancelar',
+      fallbackLabel: 'Usar código',
+      disableDeviceFallback: false,
+    })
+    return result.success
+  } catch {
+    return false
+  }
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -81,22 +92,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Arranque: decide si hay sesión guardada y si hay que pedir biometría.
   useEffect(() => {
     void (async () => {
-      const supported = await biometricsSupported()
-      setBiometricAvailable(supported)
-      const stored = await tokenStore.get()
-      if (!stored) {
-        setStatus('signedOut')
-        return
-      }
-      const bio = supported && (await SecureStore.getItemAsync(BIO_KEY)) === '1'
-      setBioEnabled(bio)
-      if (bio) {
-        setStatus('locked')
-        return
-      }
       try {
+        const supported = await biometricsSupported()
+        setBiometricAvailable(supported)
+        const stored = await tokenStore.get()
+        if (!stored) {
+          setStatus('signedOut')
+          return
+        }
+        const bio = supported && (await SecureStore.getItemAsync(BIO_KEY)) === '1'
+        setBioEnabled(bio)
+        if (bio) {
+          setStatus('locked')
+          return
+        }
         if (!(await refreshSession()) || !(await loadSession())) setStatus('signedOut')
       } catch {
+        // Cualquier falla al arrancar (llavero, red) lleva al inicio de sesión: la app nunca se queda en blanco.
         setStatus('signedOut')
       }
     })()
@@ -117,10 +129,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (auth: MobileAuthResponse) => {
       await storeSession(auth)
       if (!(await loadSession())) throw new ApiError(0, 'No se pudo abrir la sesión. Intenta de nuevo.')
-      // Con biometría disponible se activa por defecto; se puede apagar en Perfil.
-      if (await biometricsSupported()) {
-        await SecureStore.setItemAsync(BIO_KEY, '1')
-        setBioEnabled(true)
+      // Con biometría disponible se activa por defecto; se puede apagar en Perfil. Si falla, el acceso no se afecta.
+      try {
+        if (await biometricsSupported()) {
+          await SecureStore.setItemAsync(BIO_KEY, '1')
+          setBioEnabled(true)
+        }
+      } catch {
+        // Sin desbloqueo biométrico, pero con la sesión abierta.
       }
     },
     [loadSession],

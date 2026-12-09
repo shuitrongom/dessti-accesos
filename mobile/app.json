@@ -3,7 +3,7 @@
     "name": "Dess-TI Accesos",
     "slug": "dessti-accesos",
     "scheme": "desstiaccesos",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -37,6 +37,14 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-status-bar",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Usamos la cámara frontal solo para tu selfie de verificación al registrar tu asistencia.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-local-authentication",
         {

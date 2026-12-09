@@ -21,6 +21,7 @@ import { lazy, Suspense } from 'react'
 import type { AccessKind, AccessMovement, AccessRejection, AccessSource } from '../api/types'
 import { accessLabels, formatDate, formatDistance } from '../lib/format'
 import { timeIn } from '../lib/history'
+import { SelfiePanel } from './SelfiePanel'
 import { Modal, Skeleton } from './ui'
 
 // Leaflet solo se descarga si alguien abre el detalle de un movimiento con ubicación.
@@ -49,6 +50,7 @@ export const rejectionLabels: Record<AccessRejection, string> = {
   UnapprovedDevice: 'Equipo no autorizado',
   InvalidKioskCode: 'Código de kiosco inválido',
   MockedLocation: 'Ubicación simulada',
+  SelfieRequired: 'Sin selfie vigente',
 }
 
 const rejectionHints: Record<AccessRejection, string> = {
@@ -59,6 +61,7 @@ const rejectionHints: Record<AccessRejection, string> = {
   UnapprovedDevice: 'La empresa exige equipos autorizados y este aún no lo estaba; no se guardó el registro.',
   InvalidKioskCode: 'El código del kiosco había vencido o no era válido; no se guardó el registro.',
   MockedLocation: 'El teléfono avisó que la ubicación era simulada (GPS falso); no se guardó el registro.',
+  SelfieRequired: 'La app no envió una selfie vigente, o la de referencia venció; no se guardó el registro.',
 }
 
 const sourceCopy: Record<AccessSource, { label: string; icon: LucideIcon }> = {
@@ -211,6 +214,8 @@ export function MovementDetailModal({
                 </div>
               </div>
             )}
+
+            {movement.source === 'Mobile' && <SelfiePanel movementId={movement.id} employeeId={movement.employeeId} />}
 
             <dl className="divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200">
               <DetailRow label="Empleado" value={`${movement.employeeName} · ${movement.employeeNumber}`} />

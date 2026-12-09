@@ -50,7 +50,11 @@ async function parseError(response: Response): Promise<ApiError> {
 /** Guarda la sesión recibida (access en memoria, refresh en el almacén seguro del teléfono). */
 export async function storeSession(auth: MobileAuthResponse): Promise<void> {
   accessToken = auth.accessToken
-  await tokenStore.set(auth.refreshToken)
+  try {
+    await tokenStore.set(auth.refreshToken)
+  } catch {
+    // Si el llavero del teléfono falla, la sesión funciona mientras la app esté abierta (no se conserva al cerrarla).
+  }
 }
 
 /** Renueva la sesión con el refresh token guardado. Las llamadas simultáneas comparten una sola renovación. */
@@ -59,7 +63,7 @@ export function refreshSession(): Promise<boolean> {
     try {
       const refreshToken = await tokenStore.get()
       if (!refreshToken) return false
-      const response = await fetch(`${API_URL}/api/auth/refresh`, {
+      const response = await fetchWithTimeout(`${API_URL}/api/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Client': 'mobile', 'User-Agent': await getUserAgent() },
         body: JSON.stringify({ refreshToken }),
@@ -88,6 +92,43 @@ interface RequestOptions {
   skipRefresh?: boolean
 }
 
+const REQUEST_TIMEOUT_MS = 25_000
+
+/** Una petición con tiempo límite: una red que bloquea el puerto no debe dejar la pantalla esperando sin fin. */
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...init, signal: controller.signal })
+  } catch (e) {
+    if (controller.signal.aborted) {
+      throw new ApiError(0, 'El servidor no respondió a tiempo. Tu red puede estar bloqueando la conexión: prueba con otra red (datos móviles o Wi-Fi).', 'timeout')
+    }
+    throw new ApiError(0, 'No se pudo conectar con el servidor. Revisa tu internet e inténtalo de nuevo.', 'network')
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Prueba de conexión para soporte: indica si el teléfono alcanza al servidor y qué error recibe si no. */
+export async function diagnoseConnection(): Promise<{ ok: boolean; detail: string }> {
+  const started = Date.now()
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12_000)
+  try {
+    const response = await fetch(`${API_URL}/health`, { headers: { 'X-Client': 'mobile' }, signal: controller.signal })
+    clearTimeout(timer)
+    return { ok: response.ok, detail: `Servidor alcanzado (HTTP ${response.status}) en ${Date.now() - started} ms.\n${API_URL}` }
+  } catch (e) {
+    clearTimeout(timer)
+    const reason = controller.signal.aborted ? 'Tiempo de espera agotado (12 s).' : e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+    return {
+      ok: false,
+      detail: `No se pudo alcanzar el servidor (${Date.now() - started} ms).\n${API_URL}\n\n${reason}\n\nSi estás en un Wi-Fi de oficina o público, prueba con datos móviles: algunas redes bloquean el puerto 8011.`,
+    }
+  }
+}
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const agent = await getUserAgent()
   const send = (): Promise<Response> => {
@@ -96,15 +137,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     if (accessToken) headers.Authorization = `Bearer ${accessToken}`
     const init: RequestInit = { method: options.method ?? 'GET', headers }
     if (options.body !== undefined) init.body = JSON.stringify(options.body)
-    return fetch(`${API_URL}${path}`, init)
+    return fetchWithTimeout(`${API_URL}${path}`, init)
   }
 
-  let response: Response
-  try {
-    response = await send()
-  } catch {
-    throw new ApiError(0, 'Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.', 'network')
-  }
+  let response = await send()
 
   if (response.status === 401 && !options.skipRefresh) {
     if (await refreshSession()) {
@@ -114,9 +150,15 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
   }
 
+  return readBody<T>(response)
+}
+
+async function readBody<T>(response: Response): Promise<T> {
   if (!response.ok) throw await parseError(response)
   if (response.status === 204) return undefined as T
   const text = await response.text()
   if (text.trim() === '') return undefined as T
   return JSON.parse(text) as T
 }
+
+

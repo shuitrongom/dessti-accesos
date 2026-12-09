@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics'
 import { router } from 'expo-router'
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Animated, Easing, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { Alert, Animated, Easing, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
 import Svg, { Circle } from 'react-native-svg'
-import { ApiError } from '../src/api/client'
+import { ApiError, diagnoseConnection } from '../src/api/client'
 import { API_URL } from '../src/api/config'
 import { useAuth } from '../src/auth/AuthContext'
 import { ErrorText, GlassCard, Icon, PrimaryButton, Screen, type IconName } from '../src/ui/components'
@@ -232,9 +232,19 @@ export default function LoginScreen() {
               </View>
             ))}
             <Text style={styles.footer}>Conexión cifrada · Datos aislados por empresa · Registros sellados</Text>
-            <Pressable onPress={() => void Linking.openURL(`${API_URL}/privacidad`)} hitSlop={10}>
-              <Text style={[styles.footer, { color: colors.accent, marginTop: 2, fontWeight: '700' }]}>Aviso de privacidad</Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 2 }}>
+              <Pressable onPress={() => void Linking.openURL(`${API_URL}/privacidad`)} hitSlop={10}>
+                <Text style={[styles.footer, { color: colors.accent, marginTop: 0, fontWeight: '700' }]}>Aviso de privacidad</Text>
+              </Pressable>
+              <Pressable
+                hitSlop={10}
+                onPress={() =>
+                  void diagnoseConnection().then((r) => Alert.alert(r.ok ? 'Conexión correcta' : 'Sin conexión', r.detail))
+                }
+              >
+                <Text style={[styles.footer, { color: colors.accent, marginTop: 0, fontWeight: '700' }]}>Probar conexión</Text>
+              </Pressable>
+            </View>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -91,7 +91,8 @@ public interface IAuthService
     /// Inicia el restablecimiento de contraseña. Para no revelar qué correos existen, nunca indica
     /// si el correo estaba registrado: si existe y está activo, devuelve el token y el nombre para el correo.
     /// </summary>
-    Task<PasswordResetRequest?> BeginPasswordResetAsync(string email, CancellationToken ct);
+    /// <param name="shortCode">true: genera un código corto para escribirlo en la app (en vez de un enlace largo).</param>
+    Task<PasswordResetRequest?> BeginPasswordResetAsync(string email, CancellationToken ct, bool shortCode = false);
 
     /// <summary>Completa el restablecimiento con el token recibido por correo.</summary>
     Task<Result> ResetPasswordAsync(string token, string newPassword, string? ipAddress, CancellationToken ct);

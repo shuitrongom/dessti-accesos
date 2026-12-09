@@ -6,7 +6,7 @@ import { DESSTI_LOGO } from '../lib/branding'
 const CONTACT_EMAIL = 'servidessti@dess-ti.com'
 const CONTACT_PLACE = 'Toluca, Estado de México, México'
 const LAST_UPDATE = '8 de diciembre de 2026'
-const VERSION = '1.0'
+const VERSION = '1.1'
 
 const sections = [
   ['quienes', '1. Quiénes somos y cuál es nuestro papel'],
@@ -164,13 +164,14 @@ export function PrivacyPage() {
               ['Ubicación', 'Coordenadas del teléfono y precisión del GPS en el momento de registrar, y si estabas dentro o fuera de la zona de trabajo (con la distancia).', 'El teléfono, solo al registrar y con tu permiso.'],
               ['Equipo y conexión', 'Modelo y sistema del teléfono, versión de la app, un identificador de instalación de la app, dirección IP y agente de usuario.', 'Se obtienen automáticamente al usar el servicio.'],
               ['Incidencias', 'Solicitudes de permiso, vacaciones, incapacidad, justificantes, olvido de checada y tiempo extra: fechas, motivo escrito por ti, estatus y comentarios de quien las revisa.', 'Las capturas tú o tu supervisor.'],
+              ['Selfie de verificación', 'Fotografía de tu rostro: una selfie de referencia (se renueva cada 90 días) y una selfie en cada registro de la app (entrada, salida a comer, regreso y salida), con el resultado de la prueba en vivo y, en su caso, la revisión de tu responsable.', 'La cámara frontal de tu teléfono, con tu consentimiento expreso.'],
               ['Notificaciones', 'Identificador del teléfono para enviar avisos (token de notificaciones push) y el tipo de teléfono (iPhone o Android).', 'La app, si aceptas recibir notificaciones.'],
               ['Seguridad y auditoría', 'Inicios de sesión, cambios de contraseña, verificación en dos pasos, bitácora de acciones de administración y firmas de integridad de los registros.', 'Se generan al operar el sistema.'],
             ]}
           />
           <P>
-            <strong>Datos que no recabamos:</strong> no accedemos a tus contactos, fotos, micrófono, cámara, mensajes ni archivos del teléfono. No rastreamos tu
-            ubicación fuera del momento de registrar. No vendemos tus datos ni los usamos para publicidad, y la app no incluye herramientas de publicidad ni de
+            <strong>Datos que no recabamos:</strong> no accedemos a tus contactos, galería de fotos, micrófono, mensajes ni archivos del teléfono; la cámara
+            frontal se usa únicamente para tu selfie de verificación. No rastreamos tu ubicación fuera del momento de registrar. No vendemos tus datos ni los usamos para publicidad, y la app no incluye herramientas de publicidad ni de
             análisis de terceros.
           </P>
           <P>
@@ -178,10 +179,18 @@ export function PrivacyPage() {
             necesario y <strong>no incluir diagnósticos</strong>; los comprobantes médicos se entregan a tu empresa por sus canales habituales.
           </P>
           <P>
-            <strong>Datos biométricos.</strong> El desbloqueo con Face ID, huella o reconocimiento facial del teléfono lo realiza el propio sistema operativo.
-            Dess-TI Accesos solo recibe la respuesta “sí” o “no” del sistema y <strong>no recibe, copia ni almacena</strong> tu rostro ni tu huella. Si en el
-            futuro se incorporan funciones de verificación facial, se te informará en una versión actualizada de este aviso y se solicitará tu consentimiento
-            expreso antes de usarlas.
+            <strong>Selfie de verificación (dato personal sensible).</strong> Para evitar que alguien más registre tu asistencia, la app te pide una selfie de
+            referencia la primera vez que entras y cada 90 días, y una selfie en cada movimiento. La app analiza tu rostro <strong>en tu teléfono</strong> para
+            comprobar que hay una persona real y de frente (por ejemplo, pidiéndote girar la cabeza o sonreír); ese análisis no sale del teléfono. Al servidor
+            solo se envía la fotografía. Tu rostro se trata con tu <strong>consentimiento expreso</strong>, que das antes de tomar la primera selfie, y puedes
+            revocarlo en cualquier momento (sección 8). Si lo revocas, la app no podrá registrar tu asistencia y tu empresa deberá ofrecerte otra forma de
+            registro. Hoy no se crean plantillas biométricas ni se hace una comparación automática de rostros: las selfies las revisan personas autorizadas de
+            tu empresa. Si algún día se activa una comparación automática, se te informará en una versión actualizada de este aviso y se pedirá de nuevo tu
+            consentimiento.
+          </P>
+          <P>
+            <strong>Face ID y huella.</strong> El desbloqueo opcional con Face ID, huella o reconocimiento facial del teléfono lo realiza el propio sistema
+            operativo. Dess-TI Accesos solo recibe la respuesta “sí” o “no” y <strong>no recibe, copia ni almacena</strong> esos datos biométricos.
           </P>
         </Section>
 
@@ -190,6 +199,7 @@ export function PrivacyPage() {
             head={['Permiso', 'Para qué se usa', 'Cómo controlarlo']}
             rows={[
               ['Ubicación (solo mientras usas la app)', 'Validar que registras tu asistencia en tu zona de trabajo y mostrarte la distancia y la calidad de la señal. La ubicación se envía al servidor únicamente cuando pulsas registrar; no hay seguimiento en segundo plano.', 'Ajustes del teléfono > Dess-TI Accesos > Ubicación. Sin este permiso no se puede registrar asistencia desde la app.'],
+              ['Cámara (cámara frontal)', 'Tomar tu selfie de verificación al enrolarte y en cada registro. Se usa solo en esa pantalla; no se graba video ni se accede a tu galería.', 'Ajustes del teléfono > Dess-TI Accesos > Cámara. Sin este permiso no se puede registrar asistencia desde la app.'],
               ['Notificaciones', 'Avisarte si aún no registras tu entrada y si tu solicitud fue aprobada o rechazada, o si tienes una por revisar.', 'Ajustes del teléfono > Notificaciones. Es opcional.'],
               ['Face ID / huella (opcional)', 'Pedir tu verificación para abrir la app. El sistema operativo la procesa; nosotros no la recibimos.', 'Perfil > Desbloqueo biométrico dentro de la app.'],
             ]}
@@ -202,6 +212,7 @@ export function PrivacyPage() {
             items={[
               'Registrar y consultar tu asistencia: entradas, comidas, salidas, retardos, faltas y horas trabajadas.',
               'Validar que el registro se hizo desde la zona de trabajo autorizada (geocerca) y detectar intentos irregulares, como ubicación imprecisa o simulada.',
+              'Verificar tu identidad con una selfie al registrar tu asistencia desde la app, para evitar que alguien más registre en tu lugar.',
               'Tramitar tus solicitudes de permisos, vacaciones, incapacidades y correcciones.',
               'Calcular indicadores y reportes de asistencia y de cumplimiento de la Ley Federal del Trabajo para tu empresa.',
               'Enviarte avisos operativos por correo y por notificaciones push, como recordatorios de entrada y resultados de solicitudes.',
@@ -215,7 +226,8 @@ export function PrivacyPage() {
         <Section id="terceros" title={sections[4][1]}>
           <P>
             Tus datos no se venden. Solo participan proveedores que hacen posible el servicio, bajo el principio de mínimo necesario. Tu empresa y las personas que ella
-            autoriza (administradores y supervisores) ven los datos de asistencia de su equipo; cada empresa solo accede a su propia información.
+            autoriza (administradores y supervisores) ven los datos de asistencia de su equipo; cada empresa solo accede a su propia información. Las selfies no
+            se comparten con ningún tercero: se guardan en los servidores de Dess-TI y las ve únicamente el personal autorizado de tu empresa.
           </P>
           <Table
             head={['Proveedor', 'Qué recibe', 'Para qué']}
@@ -239,6 +251,7 @@ export function PrivacyPage() {
             items={[
               'Los registros de asistencia se conservan mientras dure la relación laboral y por el plazo que exijan las leyes laborales y fiscales aplicables; por ejemplo, el artículo 804 de la Ley Federal del Trabajo obliga al patrón a conservar los controles de asistencia durante la relación de trabajo y un año después.',
               'Cuando una empresa termina su contrato con Dess-TI, sus datos se conservan un periodo de gracia no mayor a 90 días para que pueda exportarlos y después se eliminan o se anonimizan, salvo que una ley exija conservarlos.',
+              'Las selfies de cada registro se eliminan automáticamente a los 90 días. La selfie de referencia dura 90 días: al vencer se te pide una nueva, que reemplaza a la anterior. Si se eliminan o anonimizan tus datos (sección 9), también se eliminan tus selfies.',
               'Los respaldos de seguridad se renuevan periódicamente y se eliminan a los 30 días.',
               'Los tokens de notificaciones se borran al cerrar sesión en la app, al reinstalarla o cuando el proveedor indica que ya no son válidos.',
             ]}
@@ -254,6 +267,7 @@ export function PrivacyPage() {
               'Contraseñas almacenadas con función de resumen (hash), bloqueo temporal tras intentos fallidos y verificación en dos pasos opcional.',
               'La sesión de la app se guarda en el almacén seguro del teléfono (Keychain en iPhone, Keystore en Android) y puede protegerse con biometría.',
               'Registros de asistencia con firma de integridad y sellos encadenados, que permiten detectar alteraciones.',
+              'Las selfies solo se descargan con una sesión autorizada, dentro del alcance de cada responsable, y se entregan sin guardarse en caché.',
               'Bitácora de auditoría de las acciones de administración y control de acceso por roles.',
               'Respaldos periódicos y acceso restringido a los servidores y a las credenciales.',
             ]}
