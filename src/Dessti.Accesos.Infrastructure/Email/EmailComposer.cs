@@ -29,14 +29,35 @@ internal sealed class EmailComposer : IEmailComposer
         string? buttonUrl = null)
     {
         var greeting = string.IsNullOrWhiteSpace(toName) ? "Hola" : $"Hola {toName}";
+        // Un dato llamado "Código" (verificación) se muestra en grande y centrado, para leerlo y copiarlo sin esfuerzo.
+        var code = facts?.FirstOrDefault(f => f.Label == "Código").Value;
+        if (code is not null)
+        {
+            facts = facts!.Where(f => f.Label != "Código").ToList();
+        }
+
+        var codeBox = code is null
+            ? string.Empty
+            : $"""
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;border-collapse:separate">
+                <tr><td align="center" bgcolor="#eef2ff" style="background:#eef2ff;border:2px solid #1e3a8a;border-radius:12px;padding:18px 12px">
+                  <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#475569;margin-bottom:6px">Tu código</div>
+                  <div style="font-family:'Courier New',Consolas,monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:6px;color:#1e3a8a">{E(code)}</div>
+                </td></tr>
+              </table>
+              """;
         var rows = facts is { Count: > 0 }
             ? "<table role=\"presentation\" style=\"margin:16px 0;border-collapse:collapse\">" +
               string.Concat(facts.Select(f =>
                   $"<tr><td style=\"padding:6px 0;color:#6B7A93\">{E(f.Label)}</td><td style=\"padding:6px 0 6px 16px;font-weight:600\">{E(f.Value)}</td></tr>")) +
               "</table>"
             : string.Empty;
-        var body = $"<p>{E(greeting)},</p>{string.Concat(paragraphs.Select(p => $"<p>{E(p)}</p>"))}{rows}";
+        var paragraphHtml = string.Concat(paragraphs.Select(p => $"<p>{E(p)}</p>"));
+        var body = code is null
+            ? $"<p>{E(greeting)},</p>{paragraphHtml}{rows}"
+            : $"<p>{E(greeting)},</p><p>{E(paragraphs.Count > 0 ? paragraphs[0] : string.Empty)}</p>{codeBox}{string.Concat(paragraphs.Skip(1).Select(p => $"<p style=\"font-size:14px;color:#475569\">{E(p)}</p>"))}{rows}";
         var text = $"{greeting},\n\n{string.Join("\n\n", paragraphs)}" +
+                   (code is not null ? $"\n\nCódigo: {code}" : string.Empty) +
                    (facts is { Count: > 0 } ? "\n\n" + string.Join('\n', facts.Select(f => $"{f.Label}: {f.Value}")) : string.Empty) +
                    (buttonUrl is not null ? $"\n\n{buttonLabel}: {buttonUrl}" : string.Empty);
         return Build(toEmail, toName, subject, heading, body, buttonLabel, buttonUrl, text);
@@ -114,13 +135,16 @@ internal sealed class EmailComposer : IEmailComposer
               """;
         var html = $"""
             <!doctype html>
-            <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+            <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"></head>
             <body style="margin:0;background:#f7f9fc;font-family:'Segoe UI',system-ui,-apple-system,Arial,sans-serif;color:#1a2640">
               <div style="max-width:560px;margin:0 auto;padding:24px">
-                <div style="background:#1e3a8a;background-image:linear-gradient(135deg,#162a63,#1e3a8a 60%,#2b4fb3);border-radius:14px 14px 0 0;padding:24px 28px">
-                  <span style="color:#fff;font-size:20px;font-weight:700">Dessti<span style="color:#93c5fd">Accesos</span></span>
-                  <div style="color:#c7d7f5;font-size:12px;margin-top:4px">por Dess-Ti · Soluciones tecnológicas a la medida</div>
-                </div>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate"><tr>
+                  <td bgcolor="#1e3a8a" style="background:#1e3a8a;border-radius:14px 14px 0 0;padding:24px 28px">
+                    <div style="font-size:24px;line-height:28px;font-weight:700"><font color="#ffffff"><span style="color:#ffffff">Dessti</span></font><font color="#93c5fd"><span style="color:#93c5fd">Accesos</span></font></div>
+                    <div style="font-size:12px;margin-top:4px"><font color="#c7d7f5"><span style="color:#c7d7f5">por Dess-Ti · Soluciones tecnológicas a la medida</span></font></div>
+                  </td>
+                </tr></table>
                 <div style="background:#fff;border:1px solid #e2e8f0;border-top:none;border-radius:0 0 14px 14px;padding:28px">
                   <h1 style="margin:0 0 16px;font-size:20px;color:#1e3a8a">{E(heading)}</h1>
                   {bodyHtml}

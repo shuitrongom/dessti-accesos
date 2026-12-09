@@ -72,6 +72,7 @@ export interface EmployeeAccount {
   role: TenantRole
   isActive: boolean
   pendingPasswordChange: boolean
+  isLockedOut?: boolean
 }
 
 export interface CreateEmployeeInput {

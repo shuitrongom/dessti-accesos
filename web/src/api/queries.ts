@@ -262,6 +262,14 @@ export function useResetEmployeePassword() {
   })
 }
 
+export function useUnlockEmployee() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => api<Employee>(`/api/employees/${id}/unlock`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.employees }),
+  })
+}
+
 /* ───────────── Modalidad de trabajo (oficina / casa / libre) ───────────── */
 
 export type WorkMode = 'Office' | 'Home' | 'Anywhere'

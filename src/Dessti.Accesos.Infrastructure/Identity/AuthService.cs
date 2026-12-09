@@ -224,13 +224,13 @@ internal sealed class AuthService(
 
         if (await users.IsLockedOutAsync(user))
         {
-            return Error.Unauthorized("auth.locked_out", "Cuenta bloqueada temporalmente por intentos fallidos.");
+            return await LockedOutErrorAsync(user);
         }
 
         if (!await users.CheckPasswordAsync(user, password))
         {
             await users.AccessFailedAsync(user);
-            return InvalidCredentials;
+            return await FailedAttemptErrorAsync(user);
         }
 
         // La contraseña se valida primero para no revelar el estado de la empresa a quien no conoce las credenciales.
@@ -240,6 +240,39 @@ internal sealed class AuthService(
         }
 
         return user;
+    }
+
+    /// <summary>Cuenta bloqueada: indica cuántos minutos faltan y cómo desbloquearla antes.</summary>
+    private async Task<Error> LockedOutErrorAsync(AppUser user)
+    {
+        var end = await users.GetLockoutEndDateAsync(user);
+        var minutes = end is null ? users.Options.Lockout.DefaultLockoutTimeSpan.Minutes : Math.Max(1, (int)Math.Ceiling((end.Value - clock.GetUtcNow()).TotalMinutes));
+        return Error.Unauthorized(
+            "auth.locked_out",
+            $"Cuenta bloqueada por intentos fallidos. Vuelve a intentar en {minutes} {(minutes == 1 ? "minuto" : "minutos")}, o pide a tu administrador que la desbloquee.");
+    }
+
+    /// <summary>
+    /// Contraseña incorrecta: cuando quedan pocos intentos se avisa cuántos son, para que la persona no se bloquee sin
+    /// darse cuenta. Si este fallo agotó los intentos, la respuesta ya es la del bloqueo.
+    /// </summary>
+    private async Task<Error> FailedAttemptErrorAsync(AppUser user)
+    {
+        if (await users.IsLockedOutAsync(user))
+        {
+            return await LockedOutErrorAsync(user);
+        }
+
+        var remaining = users.Options.Lockout.MaxFailedAccessAttempts - await users.GetAccessFailedCountAsync(user);
+        if (remaining is < 1 or > 3)
+        {
+            return InvalidCredentials;
+        }
+
+        var lockMinutes = (int)users.Options.Lockout.DefaultLockoutTimeSpan.TotalMinutes;
+        return Error.Unauthorized(
+            "auth.invalid_credentials",
+            $"Credenciales inválidas. Te {(remaining == 1 ? "queda 1 intento" : $"quedan {remaining} intentos")} antes de que la cuenta se bloquee por {lockMinutes} minutos.");
     }
 
     public async Task<Result<TokenPair>> RefreshAsync(string refreshToken, string? ipAddress, CancellationToken ct)
@@ -502,6 +535,10 @@ internal sealed class AuthService(
         user.MustChangePassword = false;
         await users.UpdateAsync(user);
 
+        // Quien demuestra control del correo recupera el acceso: se levanta cualquier bloqueo por intentos fallidos.
+        await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user);
+
         // Un restablecimiento cierra todas las sesiones abiertas: si la cuenta estaba comprometida, queda fuera.
         await RevokeAllAsync(user.Id, now, ct);
         await db.SaveChangesAsync(ct);
@@ -550,6 +587,7 @@ internal sealed class AuthService(
         }
 
         var tenantId = db.CurrentTenantId;
+        var now = clock.GetUtcNow();
         var rows = await (
                 from u in db.Users
                 where u.TenantId == tenantId && u.EmployeeId != null && employeeIds.Contains(u.EmployeeId.Value)
@@ -557,7 +595,7 @@ internal sealed class AuthService(
                 from ur in userRoles.DefaultIfEmpty()
                 join r in db.Roles on ur.RoleId equals r.Id into roleNames
                 from r in roleNames.DefaultIfEmpty()
-                select new { EmployeeId = u.EmployeeId!.Value, u.Id, u.IsActive, u.MustChangePassword, Role = r != null ? r.Name : null })
+                select new { EmployeeId = u.EmployeeId!.Value, u.Id, u.IsActive, u.MustChangePassword, u.LockoutEnd, Role = r != null ? r.Name : null })
             .AsNoTracking()
             .ToListAsync(ct);
 
@@ -568,8 +606,26 @@ internal sealed class AuthService(
                 g =>
                 {
                     var first = g.First();
-                    return new EmployeeAccount(first.Id, EffectiveRole(g.Select(x => x.Role).OfType<string>()), first.IsActive, first.MustChangePassword);
+                    return new EmployeeAccount(
+                        first.Id,
+                        EffectiveRole(g.Select(x => x.Role).OfType<string>()),
+                        first.IsActive,
+                        first.MustChangePassword,
+                        first.LockoutEnd is { } end && end > now);
                 });
+    }
+
+    public async Task<Result> UnlockEmployeeAsync(Guid employeeId, CancellationToken ct)
+    {
+        var user = await FindEmployeeUserAsync(employeeId, ct);
+        if (user is null)
+        {
+            return Error.NotFound("auth.account_not_found", "El empleado aún no tiene cuenta de acceso.");
+        }
+
+        await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user);
+        return Result.Success();
     }
 
     public async Task<Result> SetEmployeeRoleAsync(Guid employeeId, string role, CancellationToken ct)

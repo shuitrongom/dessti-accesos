@@ -448,6 +448,13 @@ internal sealed class FakeAuth : IAuthService
     /// <summary>Rol por empleado con cuenta; los empleados creados con contraseña entran como Employee.</summary>
     public Dictionary<Guid, string> RolesByEmployee { get; } = [];
     public List<(Guid EmployeeId, string Password)> TemporaryPasswords { get; } = [];
+    public List<Guid> Unlocked { get; } = [];
+
+    public Task<Dessti.Accesos.Domain.Common.Result> UnlockEmployeeAsync(Guid employeeId, CancellationToken ct)
+    {
+        Unlocked.Add(employeeId);
+        return Task.FromResult(Dessti.Accesos.Domain.Common.Result.Success());
+    }
 
     public Task<IReadOnlyDictionary<Guid, EmployeeAccount>> GetEmployeeAccountsAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct)
     {

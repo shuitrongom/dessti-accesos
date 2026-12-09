@@ -15,6 +15,7 @@ import {
   usePolicies,
   useReactivateEmployee,
   useResetEmployeePassword,
+  useUnlockEmployee,
   useSetEmployeeRole,
   useSites,
   useTerminateEmployee,
@@ -69,6 +70,16 @@ export function EmployeesPage() {
   const reactivate = useReactivateEmployee()
   const grant = useGrantAccess()
   const resetPassword = useResetEmployeePassword()
+  const unlock = useUnlockEmployee()
+
+  async function doUnlock(employee: Employee) {
+    try {
+      await unlock.mutateAsync(employee.id)
+      toast('success', `${employee.fullName} ya puede iniciar sesión.`)
+    } catch (err) {
+      toast('error', err instanceof ApiError ? err.message : 'No se pudo desbloquear la cuenta.')
+    }
+  }
 
   async function confirmGrant() {
     if (!granting) return
@@ -258,6 +269,9 @@ export function EmployeesPage() {
                         ...(employee.isActive && employee.account
                           ? [
                             { label: 'Cambiar rol', icon: ShieldCheck, onSelect: () => setRoleFor(employee) },
+                            ...(employee.account.isLockedOut
+                              ? [{ label: 'Desbloquear cuenta', icon: KeyRound, onSelect: () => void doUnlock(employee) }]
+                              : []),
                             { label: 'Restablecer contraseña', icon: LockKeyhole, onSelect: () => setResetting(employee) },
                           ]
                           : []),
@@ -384,6 +398,11 @@ function AccessBadges({ employee }: { employee: Employee }) {
           )}
         >
           {roleLabels[account.role]}
+        </span>
+      )}
+      {account.isLockedOut && (
+        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-semibold text-rose-800" title="Bloqueada por intentos fallidos">
+          Bloqueada
         </span>
       )}
       {account.pendingPasswordChange && (

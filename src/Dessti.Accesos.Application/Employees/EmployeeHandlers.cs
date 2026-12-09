@@ -6,7 +6,7 @@ using FluentValidation;
 namespace Dessti.Accesos.Application.Employees;
 
 /// <summary>Cuenta de acceso del empleado. Null en <see cref="EmployeeDto.Account"/> si aún no tiene.</summary>
-public sealed record EmployeeAccountDto(string Role, bool IsActive, bool PendingPasswordChange);
+public sealed record EmployeeAccountDto(string Role, bool IsActive, bool PendingPasswordChange, bool IsLockedOut = false);
 
 public sealed record EmployeeDto(
     Guid Id,
@@ -29,7 +29,7 @@ public sealed record EmployeeDto(
     public static EmployeeDto From(Employee e, EmployeeAccount? account = null) => new(
         e.Id, e.EmployeeNumber, e.FullName, e.Email, e.Department, e.JobTitle,
         e.PolicyId, e.WorkSiteId, e.HiredOn, e.TerminatedOn, e.IsActive, e.ManagerId,
-        account is null ? null : new EmployeeAccountDto(account.Role, account.IsActive, account.MustChangePassword),
+        account is null ? null : new EmployeeAccountDto(account.Role, account.IsActive, account.MustChangePassword, account.IsLockedOut),
         e.BirthDate,
         PhotoVersion: EmployeePhoto.VersionOf(e.PhotoUpdatedAtUtc));
 }

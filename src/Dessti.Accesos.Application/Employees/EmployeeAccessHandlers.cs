@@ -83,6 +83,13 @@ public sealed class EmployeeAccessHandlers(
         return changed.IsFailure ? changed.Error! : await DtoAsync(employeeId, ct);
     }
 
+    /// <summary>Levanta el bloqueo por intentos fallidos sin cambiar la contraseña del empleado.</summary>
+    public async Task<Result<EmployeeDto>> UnlockAsync(Guid employeeId, CancellationToken ct)
+    {
+        var unlocked = await auth.UnlockEmployeeAsync(employeeId, ct);
+        return unlocked.IsFailure ? unlocked.Error! : await DtoAsync(employeeId, ct);
+    }
+
     /// <summary>Asigna una nueva contraseña temporal y se la envía al empleado; sus sesiones abiertas se cierran.</summary>
     public async Task<Result<EmployeeDto>> ResetPasswordAsync(Guid employeeId, CancellationToken ct)
     {

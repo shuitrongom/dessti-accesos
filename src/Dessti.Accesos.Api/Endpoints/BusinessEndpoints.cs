@@ -206,6 +206,10 @@ internal static class BusinessEndpoints
             (await handler.ResetPasswordAsync(id, ct)).ToHttp())
             .RequireAuthorization("AdminOnly");
 
+        group.MapPost("/{id:guid}/unlock", async (Guid id, EmployeeAccessHandlers handler, CancellationToken ct) =>
+            (await handler.UnlockAsync(id, ct)).ToHttp())
+            .RequireAuthorization("AdminOnly");
+
         // Suspender / reactivar el acceso sin dar de baja al empleado (pantalla de Dispositivos).
         group.MapPost("/{id:guid}/access/suspend", async (Guid id, EmployeeAccessHandlers handler, CancellationToken ct) =>
             (await handler.SuspendAccessAsync(id, ct)).ToHttp())

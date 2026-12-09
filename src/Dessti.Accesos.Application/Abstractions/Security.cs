@@ -108,10 +108,14 @@ public interface IAuthService
 
     /// <summary>Asigna una contraseña temporal (obligatoria de cambiar), desbloquea la cuenta y cierra sus sesiones.</summary>
     Task<Result> SetTemporaryPasswordAsync(Guid employeeId, string temporaryPassword, CancellationToken ct);
+
+    /// <summary>Levanta el bloqueo por intentos fallidos sin cambiar la contraseña.</summary>
+    Task<Result> UnlockEmployeeAsync(Guid employeeId, CancellationToken ct);
 }
 
 /// <param name="Role">Rol efectivo de mayor jerarquía: Admin, Supervisor o Employee.</param>
-public sealed record EmployeeAccount(Guid UserId, string Role, bool IsActive, bool MustChangePassword);
+/// <param name="IsLockedOut">Bloqueada temporalmente por intentos fallidos de contraseña.</param>
+public sealed record EmployeeAccount(Guid UserId, string Role, bool IsActive, bool MustChangePassword, bool IsLockedOut = false);
 
 /// <param name="Token">Token en claro que viaja en el enlace del correo; en la base solo se guarda su hash.</param>
 /// <param name="CompanyName">Nombre de la empresa del usuario; null para el super administrador.</param>
