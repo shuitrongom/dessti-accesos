@@ -329,6 +329,64 @@ public class ComplianceSuiteTests
         Assert.Equal(900, attempt.AccuracyMeters);
     }
 
+    private const string AppAgent = "DesstiAccesosApp/1.0.0 (iOS 18.2; iPhone 15 Pro; id=abc123)";
+
+    [Fact]
+    public async Task App_movil_exige_ubicacion_aunque_la_zona_no_sea_estricta()
+    {
+        var result = await Build.Register(_store, EmployeeUser(_employee, AppAgent), new FakeClock(Now)).HandleAsync(
+            new RegisterAccessCommand(_employee.Id, AccessKind.CheckIn, null, null, null, AccessSource.Mobile), CancellationToken.None);
+
+        Assert.Equal("access.location_required", result.Error!.Code);
+        Assert.Equal(AccessRejection.LocationRequired, Assert.Single(_store.Attempts).Reason);
+    }
+
+    [Fact]
+    public async Task App_movil_rechaza_ubicacion_simulada_y_deja_el_intento()
+    {
+        var result = await Build.Register(_store, EmployeeUser(_employee, AppAgent), new FakeClock(Now)).HandleAsync(
+            new RegisterAccessCommand(_employee.Id, AccessKind.CheckIn, null, 19.4326, -99.1332, AccessSource.Mobile, 8, null, true), CancellationToken.None);
+
+        Assert.Equal("access.location_mocked", result.Error!.Code);
+        Assert.Equal(AccessRejection.MockedLocation, Assert.Single(_store.Attempts).Reason);
+        Assert.Empty(_store.SavedEvents);
+    }
+
+    [Fact]
+    public async Task App_movil_con_ubicacion_precisa_registra_como_app_y_guarda_el_equipo()
+    {
+        var result = await Build.Register(_store, EmployeeUser(_employee, AppAgent), new FakeClock(Now)).HandleAsync(
+            new RegisterAccessCommand(_employee.Id, AccessKind.CheckIn, null, 19.4326, -99.1332, AccessSource.Web, 8), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(AccessSource.Mobile, Assert.Single(_store.SavedEvents).Source);
+        var device = Assert.Single(_store.Devices);
+        Assert.Equal(DeviceKind.MobileApp, device.Kind);
+        Assert.Equal("iPhone 15 Pro", device.Model);
+        Assert.Equal("iOS 18.2", device.Platform);
+    }
+
+    [Fact]
+    public async Task Navegador_que_se_declara_movil_se_registra_como_web()
+    {
+        var result = await Build.Register(_store, EmployeeUser(_employee), new FakeClock(Now)).HandleAsync(
+            new RegisterAccessCommand(_employee.Id, AccessKind.CheckIn, null, null, null, AccessSource.Mobile), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(AccessSource.Web, Assert.Single(_store.SavedEvents).Source);
+    }
+
+    [Fact]
+    public void El_equipo_de_la_app_es_el_mismo_aunque_cambie_la_version()
+    {
+        var v1 = DeviceInfo.Parse("DesstiAccesosApp/1.0.0 (Android 15; SM-S928B; id=zzz999)");
+        var v2 = DeviceInfo.Parse("DesstiAccesosApp/1.2.0 (Android 15; SM-S928B; id=zzz999)");
+
+        Assert.Equal(DeviceKind.MobileApp, v1.Kind);
+        Assert.Equal(v1.Fingerprint, v2.Fingerprint);
+        Assert.Equal("SM-S928B", v1.Model);
+    }
+
     [Fact]
     public async Task Con_equipos_autorizados_el_primero_se_vincula_y_los_demas_esperan_autorizacion()
     {

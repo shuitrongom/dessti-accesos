@@ -107,7 +107,11 @@ export function LoginPage() {
       if (challenge) {
         await verifyTwoFactor(challenge, code.trim())
       } else {
-        const pending = await login(email.trim(), password)
+        // Se leen del formulario: el autocompletado del navegador llena los campos sin avisar a React.
+        const form = new FormData(event.currentTarget as HTMLFormElement)
+        const emailValue = String(form.get('email') ?? email).trim()
+        const passwordValue = String(form.get('password') ?? password)
+        const pending = await login(emailValue, passwordValue)
         if (pending) {
           // Segundo factor: se pide el código de la app autenticadora.
           setChallenge(pending)
@@ -343,7 +347,7 @@ export function LoginPage() {
                   </p>
                 )}
 
-                <Button type="submit" className="shine h-12 w-full rounded-xl text-base shadow-glow" loading={submitting} disabled={!email || !password}>
+                <Button type="submit" className="shine h-12 w-full rounded-xl text-base shadow-glow" loading={submitting}>
                   Entrar
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
@@ -356,7 +360,12 @@ export function LoginPage() {
             </p>
           </div>
 
-          <p className="mt-6 text-center text-xs text-slate-500">© {new Date().getFullYear()} Dess-Ti · Soluciones tecnológicas a la medida</p>
+          <p className="mt-6 text-center text-xs text-slate-500">
+            © {new Date().getFullYear()} Dess-Ti · Soluciones tecnológicas a la medida ·{' '}
+            <Link to="/privacidad" className="font-medium text-accent-700 hover:underline">
+              Aviso de privacidad
+            </Link>
+          </p>
         </div>
       </main>
     </div>

@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dessti Accesos · Propuesta ejecutiva</title>
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url("file:///C:/Users/Serch/Documents/desstiaccesos-main/Dessti.Accesos/src/Dessti.Accesos.Infrastructure/Reporting/Fonts/Inter-Regular.ttf")}
+@font-face{font-family:Inter;font-weight:500;src:url("file:///C:/Users/Serch/Documents/desstiaccesos-main/Dessti.Accesos/src/Dessti.Accesos.Infrastructure/Reporting/Fonts/Inter-Medium.ttf")}
+@font-face{font-family:Inter;font-weight:600;src:url("file:///C:/Users/Serch/Documents/desstiaccesos-main/Dessti.Accesos/src/Dessti.Accesos.Infrastructure/Reporting/Fonts/Inter-SemiBold.ttf")}
+@font-face{font-family:Inter;font-weight:700;src:url("file:///C:/Users/Serch/Documents/desstiaccesos-main/Dessti.Accesos/src/Dessti.Accesos.Infrastructure/Reporting/Fonts/Inter-Bold.ttf")}
+
+:root{--p:#1E3A8A;--p2:#2B4FB3;--a:#60A5FA;--n:#0B1B4D;--bg:#F3F6FC;--t:#0F172A;--m:#475569;--line:#E2E8F0;--ok:#059669;--warn:#D97706;--bad:#DC2626}
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font-family:Inter,"Segoe UI",sans-serif;color:var(--t);font-size:9.6pt;line-height:1.5;background:#fff}
+.page{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always;padding:15mm 16mm 19mm}
+.page:last-child{page-break-after:auto}
+svg.ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* Encabezado y pie de las páginas interiores */
+.run{display:flex;justify-content:space-between;align-items:center;font-size:8pt;color:var(--m);padding-bottom:3mm;border-bottom:1px solid var(--line);margin-bottom:7mm}
+.run b{color:var(--p);font-weight:700}
+.run .w{font-weight:700;font-size:9pt;color:var(--n)}
+.run .w i{font-style:normal;color:var(--p2)}
+.foot{position:absolute;left:16mm;right:16mm;bottom:8mm;display:flex;justify-content:space-between;font-size:7.6pt;color:#94A3B8}
+.dark .run{border-color:rgba(255,255,255,.18);color:#BFD3FF}.dark .run .w,.dark .run b{color:#fff}.dark .run .w i{color:var(--a)}
+.dark .foot{color:#93A9D8}
+
+h1{font-size:25pt;line-height:1.12;font-weight:700;letter-spacing:-.02em;color:var(--n)}
+h2{font-size:17pt;line-height:1.2;font-weight:700;letter-spacing:-.015em;color:var(--n);margin-bottom:2mm}
+h3{font-size:10.6pt;font-weight:700;color:var(--n);margin-bottom:1mm}
+.kicker{font-size:7.8pt;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--p2);margin-bottom:2mm}
+.lead{font-size:10.6pt;color:var(--m);max-width:150mm;margin-bottom:6mm}
+p{color:var(--m)}
+.dark h2,.dark h3{color:#fff}.dark p,.dark .lead{color:#C9D8F5}.dark .kicker{color:var(--a)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:3.5mm}
+.card{background:#fff;border:1px solid var(--line);border-radius:4mm;padding:4.5mm;box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 16px -8px rgba(30,58,138,.18)}
+.card p{font-size:9pt;line-height:1.45}
+.icb{width:9mm;height:9mm;border-radius:2.6mm;display:grid;place-items:center;font-size:14pt;color:#fff;background:linear-gradient(135deg,var(--p),var(--a));margin-bottom:2.6mm}
+.dark .card{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.16);box-shadow:none}
+.dark .card p{color:#C9D8F5}.dark .icb{background:linear-gradient(135deg,var(--a),#8FB8FF);color:var(--n)}
+.ti{border-left:3px solid var(--a);background:var(--bg);border-radius:0 3mm 3mm 0;padding:3mm 4mm;margin-top:5mm;font-size:8.8pt;color:var(--m)}
+.ti b{display:block;color:var(--p);font-size:7.6pt;letter-spacing:.12em;text-transform:uppercase;margin-bottom:.8mm}
+.dark ul.ck li{color:#D6E3FA}
+.dark .ti{background:rgba(255,255,255,.08);border-color:var(--a);color:#C9D8F5}.dark .ti b{color:var(--a)}
+ul.ck{list-style:none}
+ul.ck li{display:flex;gap:2mm;font-size:9pt;color:var(--m);margin:1.2mm 0;line-height:1.4}
+ul.ck li:before{content:"";flex:none;width:3.2mm;height:3.2mm;margin-top:.5mm;border-radius:50%;background:var(--a) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1B4D' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/70% no-repeat}
+.chip{display:inline-block;padding:.7mm 2.6mm;border-radius:9mm;font-size:8pt;font-weight:600}
+.c-ok{background:#D1FAE5;color:#065F46}.c-w{background:#FEF3C7;color:#92400E}.c-b{background:#FEE2E2;color:#991B1B}.c-i{background:#DBEAFE;color:#1E3A8A}.c-g{background:#E2E8F0;color:#334155}
+
+/* Portada */
+.cover{background:linear-gradient(155deg,#071344 0%,#0B1B4D 40%,#1E3A8A 100%);color:#fff;padding:16mm 18mm}
+.cover .gl{position:absolute;border-radius:50%;filter:blur(40px)}
+.cover .g1{width:150mm;height:150mm;right:-55mm;top:-40mm;background:radial-gradient(circle,rgba(96,165,250,.55),transparent 65%)}
+.cover .g2{width:130mm;height:130mm;left:-50mm;bottom:20mm;background:radial-gradient(circle,rgba(99,91,255,.35),transparent 65%)}
+.cover .mesh{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);background-size:9mm 9mm}
+.cover .rings{position:absolute;right:-30mm;top:55mm;width:150mm;height:150mm}
+.cover>*{position:relative}
+.cover .top{display:flex;justify-content:space-between;align-items:center;font-size:9pt}
+.cover .brand{font-size:15pt;font-weight:700;letter-spacing:-.01em}.cover .brand b{color:var(--a)}
+.cover .tag{padding:1.4mm 4mm;border:1px solid rgba(255,255,255,.28);border-radius:9mm;font-size:8pt;color:#D7E4FF;letter-spacing:.06em}
+.cover .mid{margin-top:50mm;max-width:150mm}
+.cover .kicker{color:var(--a);font-size:8.6pt}
+.cover h1{font-size:42pt;line-height:1.05;color:#fff;letter-spacing:-.03em}
+.cover h1 em{font-style:normal;background:linear-gradient(90deg,#9CC7FF,#60A5FA 55%,#A5A0FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cover .sub{font-size:12.5pt;color:#D2E0FF;margin-top:7mm;max-width:130mm;line-height:1.5}
+.cover .chips{display:flex;flex-wrap:wrap;gap:2.4mm;margin-top:9mm}
+.cover .chips span{font-size:8.6pt;padding:1.6mm 4mm;border-radius:9mm;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#EAF1FF}
+.cover .bot{position:absolute;left:18mm;right:18mm;bottom:16mm;display:flex;align-items:flex-end;justify-content:space-between}
+.cover .lc{background:#fff;border-radius:6mm;padding:3mm;width:46mm;box-shadow:0 14px 34px -10px rgba(0,0,0,.55)}
+.cover .lc img{width:100%;display:block;border-radius:3mm}
+.cover .by{font-size:9pt;color:#BFD3FF;text-align:right;line-height:1.6}.cover .by b{color:#fff;font-size:10.5pt}
+
+/* Indicadores */
+.kpi{background:linear-gradient(160deg,var(--n),var(--p));color:#fff;border-radius:4mm;padding:4.5mm}
+.kpi .v{font-size:21pt;font-weight:700;letter-spacing:-.02em;line-height:1}.kpi .v small{font-size:10pt;font-weight:600;color:var(--a)}
+.kpi p{color:#C9D8F5;font-size:8.4pt;margin-top:1.6mm;line-height:1.35}
+
+/* Tabla comparativa */
+table.cmp{width:100%;border-collapse:separate;border-spacing:0;font-size:8.8pt;border:1px solid var(--line);border-radius:4mm;overflow:hidden}
+table.cmp th{background:var(--n);color:#fff;text-align:left;padding:2.6mm 3.4mm;font-size:8.2pt;letter-spacing:.06em;text-transform:uppercase}
+table.cmp th:last-child{background:var(--p2)}
+table.cmp td{padding:2.5mm 3.4mm;border-top:1px solid var(--line);vertical-align:top;color:var(--m)}
+table.cmp td:first-child{font-weight:700;color:var(--n);width:24mm}
+table.cmp td:last-child{color:var(--t);background:#F5F9FF}
+table.cmp tr:nth-child(odd) td:not(:last-child){background:#FCFDFE}
+
+/* Pasos */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;position:relative}
+.step{position:relative;padding:5mm;border-radius:4mm;background:linear-gradient(170deg,#fff,#F2F6FD);border:1px solid var(--line)}
+.step .n{width:8mm;height:8mm;border-radius:50%;display:grid;place-items:center;background:var(--p);color:#fff;font-weight:700;font-size:11pt;margin-bottom:2.5mm;box-shadow:0 0 0 1.4mm rgba(96,165,250,.35)}
+.tl{position:relative;margin-top:2mm;padding-left:6mm}
+.tl:before{content:"";position:absolute;left:1.6mm;top:1mm;bottom:1mm;width:.5mm;background:linear-gradient(var(--a),var(--p))}
+.tl .it{position:relative;margin-bottom:3mm}
+.tl .it:before{content:"";position:absolute;left:-5.6mm;top:1.3mm;width:3.4mm;height:3.4mm;border-radius:50%;background:#fff;border:.8mm solid var(--p2)}
+.tl .h{font-weight:700;color:var(--n);font-size:9.2pt}.tl .h span{color:var(--p2);margin-right:2mm}
+.tl p{font-size:8.8pt}
+
+/* Panel simulado */
+.mock{background:#fff;border:1px solid var(--line);border-radius:4mm;overflow:hidden;box-shadow:0 14px 30px -14px rgba(30,58,138,.35)}
+.mock .bar{background:var(--n);color:#fff;font-size:8pt;padding:2mm 4mm;display:flex;justify-content:space-between}
+.mock .bar i{font-style:normal;color:#9CC7FF}
+.mock .body{padding:4mm}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:2.4mm;margin-bottom:3.4mm}
+.tile{border-radius:2.6mm;padding:2.4mm 3mm;background:var(--bg)}.tile .l{font-size:7.2pt;color:var(--m)}.tile .v{font-size:15pt;font-weight:700;color:var(--n);line-height:1.15}
+.hb{display:flex;align-items:center;gap:2mm;font-size:7.6pt;color:var(--m);margin:1.4mm 0}.hb .t{flex:0 0 22mm}.hb .tr{flex:1;height:2.6mm;border-radius:2mm;background:#E8EEF8;overflow:hidden}.hb .tr i{display:block;height:100%;border-radius:2mm;background:linear-gradient(90deg,var(--p),var(--a))}.hb .p{flex:0 0 8mm;text-align:right;font-weight:700;color:var(--n)}
+
+/* Cadena de sellos */
+.chain{display:flex;align-items:stretch;gap:0;margin:5mm 0 2mm}
+.blk{flex:1;border-radius:3mm;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);padding:3mm 2.4mm;text-align:center;position:relative}
+.blk b{display:block;font-size:9pt;color:#fff}.blk span{display:block;font-size:6.8pt;color:#9CC7FF;font-family:Consolas,monospace;margin-top:1mm;word-break:break-all}
+.blk.bad{background:rgba(220,38,38,.28);border-color:#FCA5A5}.blk.bad span{color:#FECACA}
+.lnk{flex:0 0 5mm;align-self:center;height:.6mm;background:var(--a)}
+.lnk.bad{background:#FCA5A5}
+
+.faq{display:grid;grid-template-columns:1fr 1fr;gap:3.4mm}
+.faq .card{padding:3.8mm}.faq h3{font-size:9.4pt}
+.cta{border-radius:5mm;background:linear-gradient(135deg,var(--n),var(--p) 70%,var(--p2));color:#fff;padding:7mm;display:flex;gap:7mm;align-items:center}
+.cta .lc{flex:none;width:40mm;background:#fff;border-radius:5mm;padding:2.4mm}.cta .lc img{width:100%;display:block;border-radius:2.6mm}
+.cta h2{color:#fff;margin-bottom:1.6mm}.cta p{color:#D2E0FF;font-size:9.4pt}.cta .who{margin-top:3mm;font-size:9.4pt;color:#fff}.cta .who b{color:var(--a)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.6 0 4.5 1.8 4.5 4.5"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="6"/><rect x="12" y="8" width="3" height="10"/><rect x="17" y="5" width="3" height="13"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21a2 2 0 004 0"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v7M14 20h3"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18"/><path d="M9 8h2M13 8h2M9 12h2M13 12h2M9 16h2M13 16h2"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v12H4z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18c1.4 0 2-1 1.5-2.2-.5-1.2.3-2.3 1.6-2.3H17a4 4 0 004-4c0-5-4-9.5-9-9.5z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10.5" cy="7.5" r=".8"/><circle cx="15" cy="8" r=".8"/></symbol>
+</defs></svg>
+
+<!-- ============ 1. PORTADA ============ -->
+<section class="page cover">
+  <div class="gl g1"></div><div class="gl g2"></div><div class="mesh"></div>
+  <svg class="rings" viewBox="0 0 200 200" fill="none" stroke="rgba(156,199,255,.35)" stroke-width=".4">
+    <circle cx="100" cy="100" r="95"/><circle cx="100" cy="100" r="75" stroke-dasharray="2 3"/><circle cx="100" cy="100" r="55"/><circle cx="100" cy="100" r="35" stroke-dasharray="1 2"/>
+    <path d="M5 100h190M100 5v190M33 33l134 134M167 33L33 167" stroke-opacity=".5"/>
+    <circle cx="100" cy="5" r="2.4" fill="#60A5FA" stroke="none"/><circle cx="167" cy="33" r="2" fill="#A5A0FF" stroke="none"/><circle cx="33" cy="167" r="2.2" fill="#60A5FA" stroke="none"/><circle cx="195" cy="100" r="1.8" fill="#9CC7FF" stroke="none"/>
+  </svg>
+  <div class="top"><span class="brand">Dessti<b>Accesos</b></span><span class="tag">PROPUESTA EJECUTIVA · NOVIEMBRE 2026</span></div>
+  <div class="mid">
+    <p class="kicker">Control de asistencia y accesos</p>
+    <h1>Tu equipo,<br><em>siempre a tiempo.</em></h1>
+    <p class="sub">La plataforma que registra, calcula y comprueba la asistencia de tu gente, con evidencia que cualquier persona puede verificar.</p>
+    <div class="chips"><span>Registro con ubicación</span><span>Cálculo automático</span><span>Evidencia firmada</span><span>Varias empresas en un mismo sistema</span></div>
+  </div>
+  <div class="bot">
+    <div class="lc"><img src="file:///C:/Users/Serch/Documents/desstiaccesos-main/Dessti.Accesos/web/public/brand/dessti-logo.png" alt="Dess-Ti"></div>
+    <div class="by">Preparado por<br><b>Dess-Ti</b><br>Soluciones tecnológicas a la medida</div>
+  </div>
+</section>
+
+<!-- ============ 2. RESUMEN EJECUTIVO ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Resumen ejecutivo</p>
+  <h2>Saber quién llegó, cuándo y desde dónde, sin discusiones</h2>
+  <p class="lead">Dessti Accesos reemplaza las listas, los relojes checadores y las hojas de cálculo por un sistema que registra cada entrada y salida, calcula la asistencia solo y deja evidencia que se puede comprobar ante cualquier revisión.</p>
+
+  <div class="g2" style="margin-bottom:5mm">
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-clock"/></svg></div><h3>Menos tiempo en nóminas y reclamos</h3><p>El sistema cierra cada día por su cuenta: puntualidad, retardos, faltas, tiempo trabajado y salidas pendientes. Recursos Humanos revisa excepciones, no captura horas.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-shield"/></svg></div><h3>Evidencia que protege a la empresa</h3><p>Cada registro se firma digitalmente y cada día se sella en una cadena. Si alguien altera un dato, el propio sistema lo detecta.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-pin"/></svg></div><h3>Control real de dónde se registra</h3><p>Valida la ubicación contra la sede o el domicilio autorizado, incluso para home office, y guarda un mapa de cada intento.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-users"/></svg></div><h3>Una vista para cada persona</h3><p>Dirección, supervisores y empleados ven solo lo que les corresponde, con paneles claros y en tiempo real.</p></div>
+  </div>
+
+  <p class="kicker" style="margin-top:6mm">Probado antes de entregarlo</p>
+  <div class="g4">
+    <div class="kpi"><div class="v">150<small> personas</small></div><p>Simulación de 4 meses de operación con horarios diurnos, mixtos y nocturnos.</p></div>
+    <div class="kpi"><div class="v">≈49 mil<small> registros</small></div><p>Firmados, calculados y sellados día a día durante la prueba.</p></div>
+    <div class="kpi"><div class="v">4 de 4</div><p>Intentos de alterar, borrar o falsificar registros fueron detectados.</p></div>
+    <div class="kpi"><div class="v">Diario</div><p>Respaldo automático de la información, con verificación de que se puede leer.</p></div>
+  </div>
+
+  <div class="ti"><b>Para el área de TI</b>Sistema web con API propia, base de datos PostgreSQL con aislamiento por empresa a nivel de base de datos, firma criptográfica de registros y sin dependencia de licencias de software de terceros. Se publica en el servidor de la empresa o en el de Dess-Ti.</div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>2</span></div>
+</section>
+
+<!-- ============ 3. PROBLEMA / SOLUCIÓN ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Por qué cambiar</p>
+  <h2>De la asistencia "que dice la lista" a la que se puede demostrar</h2>
+  <p class="lead">Los métodos tradicionales dependen de que alguien capture, interprete y confíe. Eso cuesta tiempo y, cuando hay un conflicto, deja a la empresa sin pruebas.</p>
+
+  <table class="cmp">
+    <tr><th>Tema</th><th>Hoy (papel, tarjetas, hojas de cálculo)</th><th>Con Dessti Accesos</th></tr>
+    <tr><td>Registro</td><td>Firmas o tarjetas que se pueden prestar, olvidar o alterar.</td><td>Registro con hora del servidor, ubicación y equipo, firmado digitalmente.</td></tr>
+    <tr><td>Cálculo</td><td>Horas contadas a mano al cierre de la quincena.</td><td>Cierre automático cada día: puntual, retardo, falta, tiempo trabajado.</td></tr>
+    <tr><td>Justificantes</td><td>Papeles y mensajes sueltos, difíciles de rastrear.</td><td>Solicitud, aprobación y constancia dentro del sistema.</td></tr>
+    <tr><td>Auditoría</td><td>"Dice que sí checó" frente a "dice que no".</td><td>Evidencia con mapa, hora, dispositivo y verificación de integridad.</td></tr>
+    <tr><td>Visibilidad</td><td>Se conoce la situación días después.</td><td>Tablero en vivo, alertas y recordatorios automáticos.</td></tr>
+    <tr><td>Reportes</td><td>Horas armando archivos de Excel.</td><td>PDF y Excel con la marca de la empresa, en un clic.</td></tr>
+    <tr><td>Varias sedes</td><td>Cada sede con su propio método.</td><td>Un solo sistema con reglas por sede y por persona.</td></tr>
+  </table>
+
+  <div class="g3" style="margin-top:6mm">
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-bolt"/></svg></div><h3>Arranque ágil</h3><p>Carga masiva de empleados desde Excel y horarios reutilizables.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-eye"/></svg></div><h3>Transparencia</h3><p>Cada empleado consulta su propio historial, retardos y saldo de vacaciones.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-doc"/></svg></div><h3>Orden documental</h3><p>Todo queda registrado: quién capturó, quién aprobó y cuándo.</p></div>
+  </div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>3</span></div>
+</section>
+
+<!-- ============ 4. CÓMO FUNCIONA ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Cómo funciona</p>
+  <h2>Tres pasos, sin trabajo manual</h2>
+  <p class="lead">El empleado solo registra. El sistema hace el resto y entrega a cada responsable la información que necesita.</p>
+
+  <div class="steps">
+    <div class="step"><div class="n">1</div><h3>Registra</h3><p>Desde el celular, la computadora o un kiosco con código QR. El sistema valida la ubicación y guarda hora, equipo y mapa.</p></div>
+    <div class="step"><div class="n">2</div><h3>Calcula</h3><p>Al terminar la jornada aplica el horario de cada persona, sus tolerancias, la comida, los festivos y sus permisos aprobados.</p></div>
+    <div class="step"><div class="n">3</div><h3>Decide</h3><p>Tableros, alertas y reportes muestran quién está en tiempo, qué requiere atención y cómo va cada equipo.</p></div>
+  </div>
+
+  <p class="kicker" style="margin-top:8mm">Un día en el sistema</p>
+  <div class="tl">
+    <div class="it"><div class="h"><span>08:55</span>Ana registra su entrada</div><p>Desde su celular. El sistema confirma que está dentro de la sede y guarda el punto exacto en el mapa.</p></div>
+    <div class="it"><div class="h"><span>09:20</span>La supervisora ve quién falta</div><p>Su tablero en vivo marca a las personas que aún no llegan, sin esperar al cierre del día.</p></div>
+    <div class="it"><div class="h"><span>13:00</span>Comida y regreso</div><p>Se registran la salida y el regreso. Si la comida se excede, queda señalado en el cálculo.</p></div>
+    <div class="it"><div class="h"><span>18:02</span>Salida</div><p>Se completa la jornada y se calcula el tiempo trabajado.</p></div>
+    <div class="it"><div class="h"><span>Cierre</span>El sistema cierra el día y lo sella</div><p>Genera el resultado de todos, registra faltas y salidas pendientes, y sella el día en la cadena de integridad.</p></div>
+    <div class="it"><div class="h"><span>Siguiente día</span>Recordatorios y resumen</div><p>Quien no registró entrada recibe un aviso por correo; los responsables reciben un resumen semanal.</p></div>
+  </div>
+
+  <div class="ti"><b>Para el área de TI</b>El cierre y los recordatorios se ejecutan como procesos programados dentro del propio servicio; no requieren tareas externas. La actualización de la pantalla es en tiempo real mediante conexiones persistentes (WebSocket).</div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>4</span></div>
+</section>
+
+<!-- ============ 5. REGISTRO Y UBICACIÓN ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Registro y control de ubicación</p>
+  <h2>Registrar es fácil. Falsificar, no.</h2>
+  <p class="lead">Varias formas de registrar para cada tipo de puesto, todas con las mismas reglas de validación.</p>
+
+  <div class="g3" style="margin-bottom:5mm">
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-phone"/></svg></div><h3>Celular o computadora</h3><p>Entrada, salida a comer, regreso y salida con un toque. Funciona desde el navegador, sin instalar nada.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-qr"/></svg></div><h3>Kiosco con código QR</h3><p>Una pantalla en la entrada muestra un código que cambia constantemente. El empleado lo escanea con su teléfono; una captura de pantalla no sirve.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-users"/></svg></div><h3>Captura asistida</h3><p>Administración puede registrar por una persona o cargar registros desde Excel. Queda constancia de quién lo hizo.</p></div>
+  </div>
+
+  <div class="g2" style="align-items:stretch">
+    <div>
+      <h3 style="font-size:12pt;margin-bottom:2mm">Reglas de ubicación por persona</h3>
+      <ul class="ck">
+        <li><span><b style="color:var(--n)">Geocerca por sede.</b> Un radio configurable alrededor de la oficina. Puede ser estricto (no deja registrar fuera) o solo informativo.</span></li>
+        <li><span><b style="color:var(--n)">Home office por día.</b> Por ejemplo, oficina de lunes a miércoles y casa jueves y viernes, con su propia zona.</span></li>
+        <li><span><b style="color:var(--n)">Trabajo de campo.</b> Sin restricción, pero con la ubicación guardada como constancia.</span></li>
+        <li><span><b style="color:var(--n)">Precisión del GPS.</b> Se rechazan lecturas imprecisas que podrían "caer" dentro de la zona por casualidad.</span></li>
+        <li><span><b style="color:var(--n)">Equipos autorizados.</b> Opcionalmente, solo el teléfono aprobado de cada persona puede registrar.</span></li>
+        <li><span><b style="color:var(--n)">Intentos rechazados.</b> Quedan documentados con motivo, hora y mapa.</span></li>
+      </ul>
+    </div>
+    <div class="card" style="padding:3mm">
+      <svg viewBox="0 0 300 235" width="100%" style="display:block;border-radius:3mm">
+        <rect width="300" height="235" fill="#EAF1FB"/>
+        <g stroke="#D3E0F3" stroke-width="7" fill="none"><path d="M-10 60h330M-10 175h330M70-10v260M215-10v260"/></g>
+        <g stroke="#fff" stroke-width="3" fill="none"><path d="M-10 60h330M-10 175h330M70-10v260M215-10v260"/></g>
+        <circle cx="150" cy="112" r="72" fill="rgba(96,165,250,.28)" stroke="#2B4FB3" stroke-width="2"/>
+        <circle cx="150" cy="112" r="6" fill="#1E3A8A" stroke="#fff" stroke-width="2"/>
+        <path d="M150 112L108 78" stroke="#059669" stroke-width="2.4" stroke-dasharray="5 4"/>
+        <path d="M108 78s-9-8-9-15a9 9 0 0118 0c0 7-9 15-9 15z" fill="#059669"/><circle cx="108" cy="63" r="3.4" fill="#fff"/>
+        <rect x="118" y="82" width="46" height="16" rx="8" fill="#0B1B4D"/><text x="141" y="93.5" font-size="9" font-weight="700" fill="#fff" text-anchor="middle" font-family="Inter">112 m</text>
+        <path d="M262 190s-9-8-9-15a9 9 0 0118 0c0 7-9 15-9 15z" fill="#DC2626"/><circle cx="262" cy="175" r="3.4" fill="#fff"/>
+        <path d="M150 112L262 175" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="3 4"/>
+        <rect x="190" y="196" width="104" height="30" rx="6" fill="#fff" stroke="#E2E8F0"/>
+        <text x="196" y="208" font-size="7.4" fill="#475569" font-family="Inter">Fuera de la zona:</text><text x="196" y="219" font-size="8.4" font-weight="700" fill="#991B1B" font-family="Inter">intento rechazado</text>
+      </svg>
+      <p style="font-size:8.2pt;margin-top:2mm;text-align:center">Ilustración: registro aceptado dentro de la zona (verde) e intento rechazado fuera de ella (rojo).</p>
+    </div>
+  </div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>5</span></div>
+</section>
+
+<!-- ============ 6. HORARIOS E INCIDENCIAS ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Horarios, cálculo e incidencias</p>
+  <h2>Cada persona con su horario, cada día con su resultado</h2>
+  <p class="lead">El sistema entiende horarios reales: turnos nocturnos, sábados parciales, cambios de guardia y días festivos.</p>
+
+  <div class="g2" style="margin-bottom:5mm">
+    <div class="card">
+      <h3>Horarios flexibles</h3>
+      <ul class="ck">
+        <li><span>Horario por día de la semana, con tolerancia de retardo y de falta.</span></li>
+        <li><span>Tiempo de comida definido por jornada.</span></li>
+        <li><span>Turnos nocturnos que cruzan la medianoche.</span></li>
+        <li><span>Rol de turnos: cambios por fecha, guardias y días de descanso.</span></li>
+        <li><span>Calendario de días festivos de la empresa.</span></li>
+        <li><span>Sedes y supervisores asignados por persona.</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Resultado diario automático</h3>
+      <p style="margin-bottom:2.4mm">Cada día queda clasificado sin intervención humana:</p>
+      <div style="display:flex;flex-wrap:wrap;gap:1.6mm;margin-bottom:3mm"><span class="chip c-ok">Puntual</span><span class="chip c-w">Retardo</span><span class="chip c-b">Falta</span><span class="chip c-i">Justificado</span><span class="chip c-g">Descanso</span><span class="chip c-g">Festivo</span></div>
+      <ul class="ck">
+        <li><span>Tiempo trabajado y retardo en minutos.</span></li>
+        <li><span>Salida anticipada y exceso de comida.</span></li>
+        <li><span>Jornadas sin salida registrada, para corregirse a tiempo.</span></li>
+        <li><span>Intentos rechazados por jornada.</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="font-size:12pt;margin-bottom:2mm">Incidencias con flujo de aprobación</h3>
+  <p style="margin-bottom:3mm">El empleado solicita desde el sistema; su supervisor o administración aprueba o rechaza. Lo aprobado se refleja solo en la asistencia y todo queda en la bitácora.</p>
+  <div class="g3">
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-clock"/></svg></div><h3>Olvido de checada</h3><p>Al aprobarse, se agrega el registro correspondiente con constancia de que fue una corrección.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-cal"/></svg></div><h3>Permisos y vacaciones</h3><p>Con saldo de vacaciones por antigüedad conforme a la Ley Federal del Trabajo.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-doc"/></svg></div><h3>Incapacidades y justificantes</h3><p>Los días justificados dejan de contar como falta y quedan documentados.</p></div>
+  </div>
+  <div class="ti"><b>Para el área de TI</b>Las horas extra requieren autorización expresa y el sistema aplica reglas para menores de edad (sin tiempo extra). El cálculo respeta la zona horaria de cada empresa.</div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>6</span></div>
+</section>
+
+<!-- ============ 7. PANELES Y REPORTES ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Paneles y reportes</p>
+  <h2>La información correcta para cada nivel</h2>
+  <p class="lead">Cuatro perfiles, cada uno con su propia vista y sus propios permisos.</p>
+
+  <div class="g2" style="margin-bottom:5mm">
+    <div class="card"><h3>Dirección y administración</h3><p>Panorama del día en vivo, alertas del equipo, indicadores de puntualidad y asistencia por empleado, departamento o supervisor, y administración de personas, horarios y sedes.</p></div>
+    <div class="card"><h3>Supervisores</h3><p>Ven únicamente a su equipo: quién llegó, quién falta, solicitudes por aprobar y su historial con mapas.</p></div>
+    <div class="card"><h3>Empleados</h3><p>Su registro del día, su mes completo, sus retardos, su saldo de vacaciones y sus solicitudes. Transparencia que reduce reclamos.</p></div>
+    <div class="card"><h3>Plataforma Dess-Ti</h3><p>Alta y seguimiento de empresas, planes, límites de empleados, avisos y monitoreo de la salud del servicio.</p></div>
+  </div>
+
+  <div class="g2" style="align-items:start">
+    <div>
+      <h3 style="font-size:12pt;margin-bottom:2mm">Reportes y consulta</h3>
+      <ul class="ck">
+        <li><span><b style="color:var(--n)">PDF ejecutivo y Excel</b> con el logo y los colores de la empresa.</span></li>
+        <li><span><b style="color:var(--n)">Historial de accesos</b> con filtros, búsqueda y mapa de cada movimiento; funciona con cientos de empleados.</span></li>
+        <li><span><b style="color:var(--n)">Indicadores</b> de puntualidad y asistencia por empleado, departamento o supervisor.</span></li>
+        <li><span><b style="color:var(--n)">Resumen semanal</b> por correo para responsables.</span></li>
+        <li><span><b style="color:var(--n)">Bitácora de auditoría</b> de cambios en personal, horarios y sedes.</span></li>
+        <li><span><b style="color:var(--n)">Fotos de perfil</b> para identificar a cada persona en listas y fichas.</span></li>
+      </ul>
+    </div>
+    <div class="mock">
+      <div class="bar"><span>Asistencia del equipo</span><i>En vivo</i></div>
+      <div class="body">
+        <div class="tiles"><div class="tile"><div class="l">Puntualidad</div><div class="v">91%</div></div><div class="tile"><div class="l">Retardos</div><div class="v">61</div></div><div class="tile"><div class="l">Faltas</div><div class="v">22</div></div></div>
+        <div class="hb"><span class="t">Operaciones</span><span class="tr"><i style="width:94%"></i></span><span class="p">94%</span></div>
+        <div class="hb"><span class="t">Ventas</span><span class="tr"><i style="width:90%"></i></span><span class="p">90%</span></div>
+        <div class="hb"><span class="t">Finanzas</span><span class="tr"><i style="width:96%"></i></span><span class="p">96%</span></div>
+        <div class="hb"><span class="t">Logística</span><span class="tr"><i style="width:86%"></i></span><span class="p">86%</span></div>
+        <div class="hb"><span class="t">Tecnología</span><span class="tr"><i style="width:92%"></i></span><span class="p">92%</span></div>
+      </div>
+    </div>
+  </div>
+  <p style="font-size:8pt;margin-top:2mm;text-align:right">Ilustración con datos de la simulación interna.</p>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>7</span></div>
+</section>
+
+<!-- ============ 8. INTEGRIDAD ============ -->
+<section class="page dark" style="background:linear-gradient(165deg,#071344 0%,#0B1B4D 45%,#1E3A8A 100%)">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Evidencia verificable</p>
+  <h2>Registros que se pueden demostrar, no solo mostrar</h2>
+  <p class="lead">En un conflicto laboral o una auditoría, lo que importa es poder probar que los datos no fueron modificados. Dessti Accesos lo resuelve con tres capas independientes.</p>
+
+  <div class="g3">
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-key"/></svg></div><h3>1. Firma digital de cada registro</h3><p>Al guardarse, cada entrada o salida se firma con una llave que no vive en la base de datos. Si alguien cambia un solo dato, la firma deja de coincidir.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-link"/></svg></div><h3>2. Sello diario encadenado</h3><p>Cada día se sella con una huella que depende de la del día anterior, como una cadena. Modificar, borrar o agregar algo del pasado rompe la cadena completa.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-lock"/></svg></div><h3>3. Base que no permite editar</h3><p>Los registros son inmutables también dentro de la base de datos: no se pueden modificar ni borrar. Las correcciones se hacen con registros nuevos y aprobados.</p></div>
+  </div>
+
+  <p class="kicker" style="margin-top:7mm">Así se ve una alteración</p>
+  <div class="chain">
+    <div class="blk"><b>Lunes</b><span>sello ✔</span></div><div class="lnk"></div>
+    <div class="blk"><b>Martes</b><span>sello ✔</span></div><div class="lnk bad"></div>
+    <div class="blk bad"><b>Miércoles</b><span>≠ no coincide</span></div><div class="lnk bad"></div>
+    <div class="blk bad"><b>Jueves</b><span>cadena rota</span></div><div class="lnk bad"></div>
+    <div class="blk bad"><b>Viernes</b><span>cadena rota</span></div>
+  </div>
+  <p style="font-size:8.8pt">Si alguien altera un registro del miércoles, el sello de ese día deja de coincidir y todos los posteriores lo delatan. La verificación se hace en un clic para cualquier rango de fechas.</p>
+
+  <div class="g2" style="margin-top:6mm">
+    <div class="card"><h3>Resultado de la prueba interna</h3>
+      <ul class="ck"><li><span>150 empleados durante 4 meses: cerca de 49 mil registros firmados y 122 días sellados.</span></li><li><span>Verificación completa: <b style="color:#fff">sin diferencias</b>.</span></li><li><span>Se intentó modificar, borrar e insertar registros con fecha pasada y con fecha falsificada: <b style="color:#fff">4 de 4 fueron detectados</b>.</span></li></ul>
+    </div>
+    <div class="card"><h3>¿Qué significa para la empresa?</h3>
+      <ul class="ck"><li><span>Pruebas sólidas ante inspecciones o juicios laborales.</span></li><li><span>Confianza de los empleados: el registro no se puede "arreglar".</span></li><li><span>Quien administra tampoco puede alterar la historia sin dejar rastro.</span></li></ul>
+    </div>
+  </div>
+  <div class="ti"><b>Para el área de TI</b>Firma HMAC-SHA256 por registro con llave externa a la base, sellos diarios SHA-256 encadenados por empresa, disparadores de inmutabilidad en PostgreSQL y verificación por rango de fechas. La llave de firma debe resguardarse por separado: sin ella no es posible verificar los registros históricos.</div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>8</span></div>
+</section>
+
+<!-- ============ 9. SEGURIDAD ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Seguridad y privacidad</p>
+  <h2>Los datos de tu gente, bien resguardados</h2>
+  <p class="lead">La seguridad no es un módulo aparte: está en cada capa del sistema, desde el inicio de sesión hasta la base de datos.</p>
+
+  <div class="g2">
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-building"/></svg></div><h3>Aislamiento total entre empresas</h3><p>Cada empresa solo ve sus datos. La separación se aplica dentro de la propia base de datos, no solo en la aplicación, como segunda barrera de protección.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-users"/></svg></div><h3>Permisos por rol</h3><p>Administrador, supervisor y empleado tienen alcances distintos. Un supervisor jamás ve a personas fuera de su equipo.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-key"/></svg></div><h3>Verificación en dos pasos</h3><p>Opción de segundo factor con aplicación autenticadora y códigos de recuperación.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-lock"/></svg></div><h3>Contraseñas y sesiones seguras</h3><p>Contraseñas robustas (mínimo 12 caracteres), almacenadas con técnicas modernas, bloqueo temporal tras intentos fallidos y sesiones de corta duración.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-eye"/></svg></div><h3>Bitácora de auditoría</h3><p>Cada alta, cambio o baja de personal, horarios y sedes queda registrada con quién, qué y cuándo.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-server"/></svg></div><h3>Respaldos verificados</h3><p>Respaldo automático diario de toda la información, comprobando que cada copia se puede leer y con retención configurable.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-globe"/></svg></div><h3>Comunicación cifrada</h3><p>Todo el tráfico viaja por HTTPS, con protecciones contra los ataques web más comunes y límites contra intentos masivos.</p></div>
+    <div class="card"><div class="icb"><svg class="ic"><use href="#i-camera"/></svg></div><h3>Fotos y datos personales</h3><p>Las fotos se procesan en el servidor: se eliminan metadatos como la ubicación del archivo original y solo las ve quien tiene permiso.</p></div>
+  </div>
+  <div class="ti"><b>Para el área de TI</b>Row-Level Security forzada en las tablas de negocio, autenticación con tokens de vida corta, protección de rutas por política, cabeceras de seguridad, límite de peticiones y validación estricta de archivos subidos. Secretos fuera del repositorio y del paquete de despliegue.</div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>9</span></div>
+</section>
+
+<!-- ============ 10. CUMPLIMIENTO Y MARCA ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Cumplimiento y personalización</p>
+  <h2>Pensado para la normativa mexicana y para tu marca</h2>
+
+  <div class="g2" style="margin-top:4mm">
+    <div>
+      <div class="card" style="margin-bottom:4mm">
+        <div class="icb"><svg class="ic"><use href="#i-doc"/></svg></div>
+        <h3>Apoyo al cumplimiento laboral</h3>
+        <p style="margin-bottom:2mm">El sistema incorpora reglas de la Ley Federal del Trabajo para ayudar a la empresa a llevar un control ordenado:</p>
+        <ul class="ck">
+          <li><span>Vacaciones por antigüedad, con saldo por periodo de servicio.</span></li>
+          <li><span>Jornadas, descansos y turnos nocturnos configurables.</span></li>
+          <li><span>Menores de edad sin tiempo extra.</span></li>
+          <li><span>Tiempo extra solo con autorización expresa.</span></li>
+          <li><span>Conservación del historial y exportación de constancias.</span></li>
+        </ul>
+        <p style="font-size:8pt;margin-top:2mm;color:#64748B"><i>El sistema es una herramienta de control y no sustituye la asesoría jurídica de la empresa.</i></p>
+      </div>
+      <div class="card">
+        <div class="icb"><svg class="ic"><use href="#i-building"/></svg></div>
+        <h3>Varias empresas, un solo sistema</h3>
+        <p>Ideal para grupos empresariales o para quien ofrece el servicio a terceros: cada empresa tiene su espacio, su administrador, su plan y su límite de empleados.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:4mm">
+        <div class="icb"><svg class="ic"><use href="#i-palette"/></svg></div>
+        <h3>Tu marca, en todos lados</h3>
+        <p style="margin-bottom:2mm">Cada empresa carga su logo y elige sus colores. Se aplican en la pantalla, los reportes en PDF y Excel, y los correos.</p>
+        <div style="display:flex;gap:2.4mm;margin:2mm 0 3mm">
+          <div style="flex:1;height:13mm;border-radius:3mm;background:linear-gradient(135deg,#1E3A8A,#60A5FA);display:grid;place-items:center;color:#fff;font-size:8pt;font-weight:600">Dess-Ti</div>
+          <div style="flex:1;height:13mm;border-radius:3mm;background:linear-gradient(135deg,#065F46,#34D399);display:grid;place-items:center;color:#fff;font-size:8pt;font-weight:600">Empresa A</div>
+          <div style="flex:1;height:13mm;border-radius:3mm;background:linear-gradient(135deg,#7C2D12,#FB923C);display:grid;place-items:center;color:#fff;font-size:8pt;font-weight:600">Empresa B</div>
+        </div>
+        <ul class="ck">
+          <li><span>Validación automática para que los colores siempre se lean bien.</span></li>
+          <li><span>Mensajes de correo con el texto de la empresa.</span></li>
+          <li><span>Tema claro, oscuro o automático según la hora.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="icb"><svg class="ic"><use href="#i-bell"/></svg></div>
+        <h3>Avisos que mantienen el control</h3>
+        <ul class="ck">
+          <li><span>Recordatorio por correo a quien no registró entrada.</span></li>
+          <li><span>Alertas al equipo y notificaciones de aprobación.</span></li>
+          <li><span>Avisos de la plataforma para cada empresa.</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>10</span></div>
+</section>
+
+<!-- ============ 11. TECNOLOGÍA E IMPLEMENTACIÓN ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Implementación y futuro</p>
+  <h2>Del primer día a la app móvil</h2>
+  <p class="lead">Una puesta en marcha guiada, con un equipo que conoce el sistema porque lo construyó.</p>
+
+  <div class="steps" style="grid-template-columns:repeat(5,1fr);gap:2.6mm">
+    <div class="step" style="padding:3.6mm"><div class="n" style="width:7mm;height:7mm;font-size:10pt">1</div><h3 style="font-size:9.4pt">Diagnóstico</h3><p style="font-size:8.4pt">Sedes, horarios, políticas y reglas de cada área.</p></div>
+    <div class="step" style="padding:3.6mm"><div class="n" style="width:7mm;height:7mm;font-size:10pt">2</div><h3 style="font-size:9.4pt">Configuración</h3><p style="font-size:8.4pt">Marca, horarios, festivos, sedes y perfiles.</p></div>
+    <div class="step" style="padding:3.6mm"><div class="n" style="width:7mm;height:7mm;font-size:10pt">3</div><h3 style="font-size:9.4pt">Carga de personal</h3><p style="font-size:8.4pt">Importación masiva desde Excel y accesos por correo.</p></div>
+    <div class="step" style="padding:3.6mm"><div class="n" style="width:7mm;height:7mm;font-size:10pt">4</div><h3 style="font-size:9.4pt">Capacitación</h3><p style="font-size:8.4pt">Sesiones para administración, supervisores y empleados.</p></div>
+    <div class="step" style="padding:3.6mm"><div class="n" style="width:7mm;height:7mm;font-size:10pt">5</div><h3 style="font-size:9.4pt">Arranque y soporte</h3><p style="font-size:8.4pt">Acompañamiento en las primeras semanas.</p></div>
+  </div>
+  <p style="font-size:8.4pt;margin-top:2mm">Los tiempos de cada etapa dependen del tamaño de la empresa y del número de sedes.</p>
+
+  <div class="g2" style="margin-top:6mm">
+    <div class="card">
+      <div class="icb"><svg class="ic"><use href="#i-phone"/></svg></div>
+      <h3>Próximamente: aplicación móvil</h3>
+      <p style="margin-bottom:2mm">En desarrollo para iPhone y Android, exclusiva para empleados:</p>
+      <ul class="ck">
+        <li><span>Registro con un toque y acceso con huella o rostro.</span></li>
+        <li><span>Notificaciones push: recordatorios y aprobaciones.</span></li>
+        <li><span>Escaneo del QR del kiosco.</span></li>
+        <li><span>Su mes, retardos, vacaciones y solicitudes.</span></li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="icb"><svg class="ic"><use href="#i-server"/></svg></div>
+      <h3>Tecnología sólida y abierta</h3>
+      <ul class="ck">
+        <li><span>Sistema web moderno que funciona en cualquier dispositivo.</span></li>
+        <li><span>Base de datos PostgreSQL, de las más confiables del mercado.</span></li>
+        <li><span>Sin costos de licencias de software de terceros.</span></li>
+        <li><span>Instalación en el servidor de la empresa o en el de Dess-Ti.</span></li>
+        <li><span>Actualizaciones y mejoras continuas.</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="ti"><b>Para el área de TI</b>Backend .NET 10 con arquitectura limpia por capas, base PostgreSQL 15 o superior, interfaz React, publicación en IIS (Windows Server) con HTTPS y procesos programados dentro del servicio. Incluye scripts de respaldo y de verificación del despliegue, y pruebas automatizadas de dominio, aplicación e integración contra la base real.</div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>11</span></div>
+</section>
+
+<!-- ============ 12. PREGUNTAS Y CIERRE ============ -->
+<section class="page">
+  <div class="run"><span class="w">Dessti<i>Accesos</i></span><span>Propuesta ejecutiva</span></div>
+  <p class="kicker">Preguntas frecuentes</p>
+  <h2>Lo que más nos preguntan</h2>
+
+  <div class="faq" style="margin-top:4mm">
+    <div class="card"><h3>¿Mis empleados necesitan instalar algo?</h3><p>No. El registro funciona desde el navegador del celular o la computadora. La aplicación móvil será opcional y estará disponible próximamente.</p></div>
+    <div class="card"><h3>¿Y si alguien registra desde otro lugar?</h3><p>La geocerca lo impide o lo marca, según la regla de cada sede o persona. El intento queda guardado con su mapa.</p></div>
+    <div class="card"><h3>¿Qué pasa si se olvidan de checar?</h3><p>Solicitan una corrección desde el sistema; su supervisor la aprueba y queda como constancia identificada.</p></div>
+    <div class="card"><h3>¿Se pueden manejar turnos nocturnos?</h3><p>Sí, incluyendo jornadas que terminan al día siguiente y cambios de guardia por fecha.</p></div>
+    <div class="card"><h3>¿Podemos usar nuestro logo y colores?</h3><p>Sí. Cada empresa carga su logo y elige sus colores; se reflejan en pantallas, reportes y correos.</p></div>
+    <div class="card"><h3>¿Quién resguarda la información?</h3><p>Se resguarda en la base de datos de la empresa o de Dess-Ti, con respaldo diario automático y aislamiento entre empresas.</p></div>
+    <div class="card"><h3>¿Cuánto tarda en arrancar?</h3><p>Depende del tamaño y de las sedes. La carga masiva y los horarios reutilizables aceleran el proceso.</p></div>
+    <div class="card"><h3>¿Se puede demostrar que no se alteró?</h3><p>Sí. La verificación de integridad compara firmas y sellos, y señala cualquier diferencia.</p></div>
+  </div>
+
+  <div class="cta" style="margin-top:7mm">
+    <div class="lc"><img src="file:///C:/Users/Serch/Documents/desstiaccesos-main/Dessti.Accesos/web/public/brand/dessti-logo.png" alt="Dess-Ti"></div>
+    <div>
+      <h2>Veamos Dessti Accesos con tu operación</h2>
+      <p>Te mostramos el sistema funcionando con un caso parecido al de tu empresa y definimos juntos un piloto sencillo para comprobarlo en tu propia operación.</p>
+      <div class="who"><b>Alberto Prado</b> · Dess-Ti<br>Soluciones tecnológicas a la medida · dess-ti.com</div>
+    </div>
+  </div>
+  <div class="foot"><span>Dess-Ti · Soluciones tecnológicas a la medida</span><span>12</span></div>
+</section>
+
+<script>
+// Utilidades de revisión (no afectan la impresión normal):
+//   ?p=N        muestra solo la página N
+//   ?check=1    marca páginas cuyo contenido excede su altura
+const q = new URLSearchParams(location.search);
+const pages = [...document.querySelectorAll('.page')];
+// Ajuste de escala por página: las páginas con menos contenido se amplían para aprovechar mejor la hoja.
+const ZOOM = { 2: 1.10, 3: 1.17, 4: 1.13, 5: 1.22, 6: 1.12, 7: 1.21, 8: 1.07, 10: 1.28, 11: 1.15, 12: 1.11 };
+pages.forEach((el, i) => {
+  const z = ZOOM[i + 1];
+  if (!z) return;
+  [...el.children].forEach(c => { if (!c.classList.contains('run') && !c.classList.contains('foot')) c.style.zoom = z; });
+});
+if (q.get('p')) pages.forEach((el, i) => { el.style.display = (i + 1 == q.get('p')) ? 'block' : 'none'; });
+if (q.get('check')) {
+  document.fonts.ready.then(() => {
+    const bad = pages.map((el, i) => {
+      const kids = [...el.children].filter(c => !c.classList.contains('foot'));
+      const top0 = el.getBoundingClientRect().top; const bottom = Math.max(...kids.map(c => c.getBoundingClientRect().bottom - top0));
+      const limit = el.clientHeight - Math.round(15 * 3.78); // el contenido debe terminar antes del pie (15 mm desde abajo)
+      return bottom > limit ? `OVERFLOW pagina ${i + 1}: contenido ${bottom}px, limite ${limit}px` : null;
+    }).filter(Boolean);
+    const bottoms = pages.map((el, i) => (i + 1) + ':' + Math.round(Math.max(...[...el.children].filter(c => !c.classList.contains('foot')).map(c => c.getBoundingClientRect().bottom - el.getBoundingClientRect().top)))).join(' ');
+    document.title = (bad.length ? bad.join(' | ') : 'TODO_OK') + ' // ' + bottoms;
+    const m = document.createElement('div'); m.id = 'resultado'; m.textContent = document.title; document.body.appendChild(m);
+  });
+}
+</script>
+</body>
+</html>

@@ -43,8 +43,9 @@ internal static class Build
     public static Dessti.Accesos.Application.Attendance.AttendanceService Attendance(FakeStore s, TimeProvider clock) =>
         new(s, s, s, s, s, Schedules(s), clock);
 
-    public static Dessti.Accesos.Application.Access.RegisterAccessHandler Register(FakeStore s, FakeUser user, TimeProvider clock, IRealtimeNotifier? realtime = null) =>
-        new(s, s, s, s, s, s, Attendance(s, clock), Schedules(s), user, new Dessti.Accesos.Application.Employees.TeamScope(s, user), s, realtime ?? new FakeRealtime(), clock);
+    public static Dessti.Accesos.Application.Access.RegisterAccessHandler Register(
+        FakeStore s, FakeUser user, TimeProvider clock, IRealtimeNotifier? realtime = null, Dessti.Accesos.Application.Access.IFaceRepository? faces = null) =>
+        new(s, s, s, s, s, s, Attendance(s, clock), Schedules(s), user, new Dessti.Accesos.Application.Employees.TeamScope(s, user), s, realtime ?? new FakeRealtime(), clock, faces);
 
     public static Dessti.Accesos.Application.Access.TodayAccessHandler Today(FakeStore s, FakeUser user, TimeProvider clock) =>
         new(s, s, s, s, s, user, new Dessti.Accesos.Application.Employees.TeamScope(s, user), Schedules(s), clock);
@@ -131,6 +132,17 @@ internal sealed class FakeStore : IUnitOfWork,
     public void Add(ShiftAssignment assignment) => Shifts.Add(assignment);
 
     public void Remove(ShiftAssignment assignment) => Shifts.Remove(assignment);
+
+    public List<ShiftRule> ShiftRuleList { get; } = [];
+
+    Task<IReadOnlyList<ShiftRule>> IShiftRepository.ListRulesAsync(IReadOnlySet<Guid>? employeeIds, DateOnly from, DateOnly to, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ShiftRule>>(ShiftRuleList
+            .Where(r => r.StartDate <= to && (r.EndDate is null || r.EndDate >= from) && (employeeIds is null || employeeIds.Contains(r.EmployeeId)))
+            .ToList());
+
+    public void AddRule(ShiftRule rule) => ShiftRuleList.Add(rule);
+
+    public void RemoveRule(ShiftRule rule) => ShiftRuleList.Remove(rule);
 
     // Kioscos
     public List<Kiosk> Kiosks { get; } = [];

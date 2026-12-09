@@ -8,6 +8,8 @@ namespace Dessti.Accesos.Application.Access;
 
 /// <param name="AccuracyMeters">Precisión del GPS reportada por el equipo.</param>
 /// <param name="KioskCode">Código QR rotativo escaneado en un kiosco (prueba presencia sin depender del GPS).</param>
+/// <param name="LocationMocked">La app móvil indica que el sistema operativo marcó la ubicación como simulada.</param>
+/// <param name="SelfieId">Selfie recién subida desde la app (obligatoria en la app 1.1.0 o posterior).</param>
 public sealed record RegisterAccessCommand(
     Guid EmployeeId,
     AccessKind Kind,
@@ -16,7 +18,9 @@ public sealed record RegisterAccessCommand(
     double? Longitude,
     AccessSource Source,
     double? AccuracyMeters = null,
-    string? KioskCode = null);
+    string? KioskCode = null,
+    bool LocationMocked = false,
+    Guid? SelfieId = null);
 
 public sealed record AccessRegisteredDto(Guid Id, AccessKind Kind, DateTimeOffset OccurredAtUtc, bool? WithinGeofence);
 
@@ -53,10 +57,19 @@ public sealed class RegisterAccessHandler(
     Employees.TeamScope scope,
     IUnitOfWork unitOfWork,
     IRealtimeNotifier realtime,
-    TimeProvider clock)
+    TimeProvider clock,
+    IFaceRepository? faces = null)
 {
     /// <summary>Tolerancia de desfase de reloj de dispositivos móviles.</summary>
     private static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Desde esta versión la app envía selfie en cada movimiento. Las versiones anteriores siguen funcionando,
+    /// para no dejar sin servicio a quien aún no actualiza.
+    /// </summary>
+    public static readonly Version SelfieRequiredFrom = new(1, 1, 0);
+
+    private AccessSelfie? _selfie;
 
     public async Task<Result<AccessRegisteredDto>> HandleAsync(RegisterAccessCommand command, CancellationToken ct)
     {
@@ -101,6 +114,7 @@ public sealed class RegisterAccessHandler(
         var zone = Domain.Employees.WorkZone.Resolve(employee, site, date.DayOfWeek);
         var zoneSnapshot = ZoneSnapshot.From(zone);
         Guid? deviceId = null;
+        EmployeeDevice? trackedDevice = null;
 
         var lastKind = await accessEvents.LastKindAsync(command.EmployeeId, startUtc, endUtc, ct);
         var sequence = AccessSequence.Validate(lastKind, command.Kind);
@@ -118,6 +132,7 @@ public sealed class RegisterAccessHandler(
         if (selfService && command.Source != AccessSource.Import)
         {
             var device = await TrackDeviceAsync(employee.Id, tenant.RequireApprovedDevices, now, ct);
+            trackedDevice = device;
             deviceId = device.Id;
             if (tenant.RequireApprovedDevices && !device.IsApproved)
             {
@@ -128,6 +143,31 @@ public sealed class RegisterAccessHandler(
                         ? "Este equipo está bloqueado para registrar asistencia. Usa tu equipo autorizado o habla con tu administrador."
                         : "Este equipo aún no está autorizado para registrar asistencia. Pide a tu administrador que lo autorice en Dispositivos.");
             }
+        }
+
+        // Verificación por selfie (app 1.1.0 o posterior): selfie de referencia vigente y una selfie recién tomada para este movimiento.
+        if (faces is not null && selfService && command.KioskCode is null && trackedDevice is { Kind: DeviceKind.MobileApp }
+            && DeviceInfo.TryGetAppVersion(currentUser.UserAgent, out var appVersion) && appVersion >= SelfieRequiredFrom)
+        {
+            var enrollment = await faces.GetEnrollmentAsync(command.EmployeeId, ct);
+            if (enrollment is null || !enrollment.IsValidAt(now))
+            {
+                await RecordAttemptAsync(command, AccessRejection.SelfieRequired, now, DistanceOrNull(zone, command), deviceId, zoneSnapshot, ct);
+                return Error.Forbidden(
+                    "face.enrollment_required",
+                    enrollment is null
+                        ? "Antes de registrar debes tomarte tu selfie de verificación."
+                        : "Por seguridad, tu selfie de verificación venció. Tómala de nuevo para continuar.");
+            }
+
+            var selfie = command.SelfieId is { } selfieId ? await faces.GetSelfieAsync(selfieId, ct) : null;
+            if (selfie is null || !selfie.IsAvailableFor(command.EmployeeId, now))
+            {
+                await RecordAttemptAsync(command, AccessRejection.SelfieRequired, now, DistanceOrNull(zone, command), deviceId, zoneSnapshot, ct);
+                return Error.Forbidden("face.selfie_required", "Necesitamos una selfie reciente para registrar. Tómala e inténtalo de nuevo.");
+            }
+
+            _selfie = selfie;
         }
 
         // Kiosco: el código QR rotativo prueba que la persona está frente a la tableta; sustituye a la geocerca.
@@ -143,6 +183,35 @@ public sealed class RegisterAccessHandler(
                 }
 
                 return Error.Forbidden("access.kiosk_code_invalid", "El código del kiosco ya venció o no es válido. Escanea el código que aparece ahora en la pantalla.");
+            }
+        }
+
+        // App nativa: la ubicación manda. Sin kiosco, siempre se exige ubicación real y precisa, aunque la zona no sea estricta.
+        if (kiosk is null && selfService && trackedDevice is { Kind: DeviceKind.MobileApp })
+        {
+            if (command.LocationMocked)
+            {
+                await RecordAttemptAsync(command, AccessRejection.MockedLocation, now, DistanceOrNull(zone, command), deviceId, zoneSnapshot, ct);
+                return Error.Forbidden(
+                    "access.location_mocked",
+                    "Detectamos una ubicación simulada. Desactiva las apps de ubicación falsa e inténtalo de nuevo.");
+            }
+
+            if (command.Latitude is null || command.Longitude is null)
+            {
+                await RecordAttemptAsync(command, AccessRejection.LocationRequired, now, null, deviceId, zoneSnapshot, ct);
+                return Error.Forbidden(
+                    "access.location_required",
+                    "La app necesita tu ubicación para registrar. Activa el permiso de ubicación en Ajustes e inténtalo de nuevo.");
+            }
+
+            if (command.AccuracyMeters is not { } appAccuracy || appAccuracy > tenant.MaxGpsAccuracyMeters)
+            {
+                await RecordAttemptAsync(command, AccessRejection.LowAccuracy, now, DistanceOrNull(zone, command), deviceId, zoneSnapshot, ct);
+                var reading = command.AccuracyMeters is { } reported ? $"±{Math.Round(reported)} m" : "sin precisión";
+                return Error.Forbidden(
+                    "access.low_accuracy",
+                    $"Tu ubicación tiene poca precisión ({reading}; el máximo es {tenant.MaxGpsAccuracyMeters} m). Activa el GPS de alta precisión o sal a un lugar abierto e inténtalo de nuevo.");
             }
         }
 
@@ -186,7 +255,7 @@ public sealed class RegisterAccessHandler(
             }
         }
 
-        var source = kiosk is not null ? AccessSource.Kiosk : command.Source;
+        var source = kiosk is not null ? AccessSource.Kiosk : ResolveSource(command.Source, trackedDevice);
         var accessEvent = AccessEvent.Create(
             currentUser.TenantId,
             command.EmployeeId,
@@ -210,6 +279,7 @@ public sealed class RegisterAccessHandler(
         }
 
         accessEvents.Add(accessEvent);
+        _selfie?.LinkToEvent(accessEvent.Id);
 
         var recalculated = await attendanceService.RecalculateAsync(currentUser.TenantId, command.EmployeeId, date, ct, accessEvent);
         if (recalculated.IsFailure)
@@ -228,6 +298,25 @@ public sealed class RegisterAccessHandler(
         return new AccessRegisteredDto(accessEvent.Id, accessEvent.Kind, accessEvent.OccurredAtUtc, accessEvent.WithinGeofence);
     }
 
+    /// <summary>
+    /// El origen lo decide el servidor con el equipo detectado, no lo que declare el cliente: la app nativa siempre es
+    /// "Mobile" y un navegador que se declare "Mobile" se registra como "Web". Sin agente reconocible se respeta lo enviado.
+    /// </summary>
+    private static AccessSource ResolveSource(AccessSource declared, EmployeeDevice? device)
+    {
+        if (device is null || declared is AccessSource.Import or AccessSource.Correction or AccessSource.Kiosk)
+        {
+            return declared;
+        }
+
+        if (device.Kind == DeviceKind.MobileApp)
+        {
+            return AccessSource.Mobile;
+        }
+
+        return declared == AccessSource.Mobile && device.Platform != "Desconocido" ? AccessSource.Web : declared;
+    }
+
     /// <summary>Guarda el intento rechazado de inmediato: el registro no procede, pero el intento debe quedar en el reporte.</summary>
     private async Task RecordAttemptAsync(
         RegisterAccessCommand command,
@@ -242,6 +331,7 @@ public sealed class RegisterAccessHandler(
             currentUser.TenantId, command.EmployeeId, command.Kind, reason, now, command.Latitude, command.Longitude, distance, currentUser.IpAddress);
         attempt.SetAccuracy(command.AccuracyMeters);
         attempt.RecordContext(deviceId, zone);
+        _selfie?.LinkToAttempt(attempt.Id);
         devices.AddAttempt(attempt);
         await unitOfWork.SaveChangesAsync(ct);
     }

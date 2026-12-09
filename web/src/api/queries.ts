@@ -867,6 +867,8 @@ export function useSetShifts() {
       policyId: string | null
       weekdays: Weekday[] | null
       note: string | null
+      /** Sin fecha de fin: aplica desde «from» en adelante hasta que se quite. */
+      permanent?: boolean
     }) => api<{ assigned: number; cleared: number; recalculated: number }>('/api/shifts', { method: 'POST', body: input }),
     onSuccess: async () => {
       await Promise.all([client.invalidateQueries({ queryKey: shiftsKey }), client.invalidateQueries({ queryKey: keys.attendance })])

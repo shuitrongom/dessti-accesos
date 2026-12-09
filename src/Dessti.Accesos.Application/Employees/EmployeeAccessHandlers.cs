@@ -56,9 +56,9 @@ public sealed class EmployeeAccessHandlers(
         }
 
         var tenant = await tenants.GetAsync(currentUser.TenantId, ct);
-        await emailSender.SendAsync(
+        var sent = await emailSender.SendAsync(
             composer.Welcome(employee.Email, employee.FullName, tenant?.Name ?? "tu empresa", password, urls.LoginUrl(), tenant?.WelcomeEmailText), ct);
-        return await DtoAsync(employee.Id, ct);
+        return sent ? await DtoAsync(employee.Id, ct) : EmailNotSent("La cuenta se creó");
     }
 
     public async Task<Result<EmployeeDto>> SetRoleAsync(Guid employeeId, SetEmployeeRoleCommand command, CancellationToken ct)
@@ -105,10 +105,17 @@ public sealed class EmployeeAccessHandlers(
         }
 
         var tenant = await tenants.GetAsync(currentUser.TenantId, ct);
-        await emailSender.SendAsync(
+        var sent = await emailSender.SendAsync(
             composer.TemporaryPasswordIssued(employee.Email, employee.FullName, tenant?.Name ?? "tu empresa", password, urls.LoginUrl(), tenant?.PasswordEmailText), ct);
-        return await DtoAsync(employeeId, ct);
+        return sent ? await DtoAsync(employeeId, ct) : EmailNotSent("La contraseña temporal se generó");
     }
+
+    /// <summary>
+    /// La contraseña temporal solo se entrega por correo (nunca se muestra). Si el correo no salió, se avisa con claridad
+    /// en lugar de decir que se envió: el administrador puede repetir la acción cuando el correo del sistema funcione.
+    /// </summary>
+    private static Error EmailNotSent(string whatHappened) =>
+        Error.Unavailable("email.not_sent", $"{whatHappened}, pero no se pudo enviar el correo. Revisa la configuración de correo del sistema y vuelve a intentarlo.");
 
     /// <summary>
     /// Suspende el acceso al sistema sin dar de baja al empleado (sigue en la nómina y en los reportes).

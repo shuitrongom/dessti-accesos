@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Copy, Pencil, Plus, Utensils } from 'lucide-react'
+import { Copy, Moon, Pencil, Plus, Utensils } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { useCreatePolicy, usePolicies, useUpdatePolicy } from '../api/queries'
@@ -13,6 +13,8 @@ interface DayDraft {
   isWorkday: boolean
   start: string
   end: string
+  /** Turno nocturno: la salida es a la mañana del día siguiente (por ejemplo, de 21:00 a 06:00). */
+  overnight: boolean
   meal: string
   late: string
   absence: string
@@ -24,14 +26,27 @@ const defaultDays = (): DayDraft[] =>
     isWorkday: value !== 'Saturday' && value !== 'Sunday',
     start: '09:00',
     end: '18:00',
+    overnight: false,
     meal: '60',
     late: '10',
     absence: '30',
   }))
 
+/** Un turno termina al día siguiente cuando su salida es igual o anterior a su entrada. */
+const endsNextDay = (start: string, end: string) => end.slice(0, 5) <= start.slice(0, 5)
+
+const OVERNIGHT_LATEST_END = 12 * 60
+const AFTER_OVERNIGHT_EARLIEST_START = 14 * 60
+
 function minutesOf(time: string): number {
   const [h, m] = time.split(':').map(Number)
   return (h ?? 0) * 60 + (m ?? 0)
+}
+
+function formatHours(minutes: number): string {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h} h` : `${h} h ${m} min`
 }
 
 function timeAfter(time: string, minutes: number): string {
@@ -39,17 +54,34 @@ function timeAfter(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
-/** Problema del día, o null si está bien. */
-function dayProblem(day: DayDraft): string | null {
+/** Duración de la jornada en minutos; en un turno nocturno cruza la medianoche. */
+function shiftMinutes(day: DayDraft): number {
+  const start = minutesOf(day.start)
+  const end = minutesOf(day.end)
+  return day.overnight ? 24 * 60 - start + end : end - start
+}
+
+/** Problema del día, o null si está bien. <c>next</c> es el día siguiente de la semana (para validar tras un turno nocturno). */
+function dayProblem(day: DayDraft, next?: DayDraft): string | null {
   if (!day.isWorkday) return null
   if (!day.start || !day.end) return 'Indica la hora de entrada y de salida.'
-  if (minutesOf(day.end) <= minutesOf(day.start)) return 'La salida debe ser posterior a la entrada.'
+  const start = minutesOf(day.start)
+  const end = minutesOf(day.end)
+  if (day.overnight) {
+    if (end >= start) return 'En un turno nocturno la salida es al día siguiente, así que debe ser una hora menor que la entrada (por ejemplo, de 21:00 a 06:00).'
+    if (end > OVERNIGHT_LATEST_END) return 'Un turno nocturno debe terminar a más tardar a las 12:00 del día siguiente.'
+    if (next?.isWorkday && minutesOf(next.start) < AFTER_OVERNIGHT_EARLIEST_START) {
+      return `Después de un turno nocturno, ${weekdayLabel(next.day)} debe iniciar a partir de las 14:00 o ser día de descanso.`
+    }
+  } else if (end <= start) {
+    return 'La salida debe ser posterior a la entrada. Si el turno termina al día siguiente, marca «Turno nocturno».'
+  }
   const late = Number(day.late)
   const absence = Number(day.absence)
   const meal = Number(day.meal)
   if (![late, absence, meal].every((n) => Number.isInteger(n) && n >= 0)) return 'Los minutos deben ser números enteros, 0 o más.'
   if (absence < late) return 'La falta debe llegar después de la tolerancia (o al mismo tiempo).'
-  if (meal > 240 || meal >= minutesOf(day.end) - minutesOf(day.start)) return 'La comida debe ser menor que la jornada y de máximo 240 minutos.'
+  if (meal > 240 || meal >= shiftMinutes(day)) return 'La comida debe ser menor que la jornada y de máximo 240 minutos.'
   return null
 }
 
@@ -113,7 +145,21 @@ export function PoliciesPage() {
                 {policy.days.map((day) => (
                   <tr key={day.day} className={day.isWorkday ? '' : 'text-slate-400'}>
                     <td className="py-1.5">{weekdayLabel(day.day)}</td>
-                    <td className="py-1.5 tabular-nums">{day.isWorkday ? `${shortTime(day.start)} – ${shortTime(day.end)}` : 'Descanso'}</td>
+                    <td className="py-1.5 tabular-nums">
+                      {day.isWorkday ? (
+                        <>
+                          {shortTime(day.start)} – {shortTime(day.end)}
+                          {endsNextDay(day.start, day.end) && (
+                            <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                              <Moon className="size-2.5" aria-hidden="true" />
+                              +1 día
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        'Descanso'
+                      )}
+                    </td>
                     <td className="py-1.5 text-right tabular-nums">{day.isWorkday && day.mealMinutes > 0 ? `${day.mealMinutes} min` : '—'}</td>
                     <td className="py-1.5 text-right tabular-nums">
                       {day.isWorkday ? `${day.lateToleranceMinutes} / ${day.absenceThresholdMinutes} min` : '—'}
@@ -146,6 +192,7 @@ function draftsOf(policy: Policy): DayDraft[] {
       isWorkday: saved.isWorkday,
       start: shortTime(saved.start),
       end: shortTime(saved.end),
+      overnight: saved.isWorkday && endsNextDay(saved.start, saved.end),
       meal: String(saved.mealMinutes),
       late: String(saved.lateToleranceMinutes),
       absence: String(saved.absenceThresholdMinutes),
@@ -166,7 +213,7 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
     setDays((current) => current.map((day, i) => (i === index ? { ...day, ...patch } : day)))
 
   const firstWorkday = days.find((d) => d.isWorkday)
-  const hasProblem = days.some((d) => dayProblem(d) !== null)
+  const hasProblem = days.some((d, i) => dayProblem(d, days[(i + 1) % days.length]) !== null)
   const anyWorkday = days.some((d) => d.isWorkday)
 
   function copyToAll() {
@@ -174,7 +221,15 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
     setDays((current) =>
       current.map((day) =>
         day.isWorkday
-          ? { ...day, start: firstWorkday.start, end: firstWorkday.end, meal: firstWorkday.meal, late: firstWorkday.late, absence: firstWorkday.absence }
+          ? {
+            ...day,
+            start: firstWorkday.start,
+            end: firstWorkday.end,
+            overnight: firstWorkday.overnight,
+            meal: firstWorkday.meal,
+            late: firstWorkday.late,
+            absence: firstWorkday.absence,
+          }
           : day,
       ),
     )
@@ -222,7 +277,7 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
 
       <ul className="space-y-3">
         {days.map((day, index) => {
-          const problem = dayProblem(day)
+          const problem = dayProblem(day, days[(index + 1) % days.length])
           const label = weekdayLabel(day.day)
           return (
             <li key={day.day} className={clsx('rounded-2xl border p-4 transition-colors', day.isWorkday ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50')}>
@@ -241,9 +296,37 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
 
               {day.isWorkday && (
                 <>
+                  <label
+                    className={clsx(
+                      'mt-3 flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2 ring-1 transition-colors',
+                      day.overnight ? 'bg-indigo-50 ring-indigo-200' : 'bg-white ring-slate-200 hover:bg-slate-50',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={day.overnight}
+                      onChange={(e) =>
+                        // Al activarlo se propone un horario nocturno típico si la salida aún es de la tarde.
+                        update(index, e.target.checked ? { overnight: true, end: minutesOf(day.end) >= minutesOf(day.start) ? '06:00' : day.end } : { overnight: false })
+                      }
+                      className="mt-0.5 size-5 accent-accent-600"
+                    />
+                    <span>
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-900">
+                        <Moon className="size-4 text-indigo-600" aria-hidden="true" />
+                        Turno nocturno
+                      </span>
+                      <span className="block text-xs text-slate-500">La salida es a la mañana del día siguiente (por ejemplo, de 21:00 a 06:00).</span>
+                    </span>
+                  </label>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     <Field label="Hora de entrada" type="time" value={day.start} onChange={(e) => update(index, { start: e.target.value })} />
-                    <Field label="Hora de salida" type="time" value={day.end} onChange={(e) => update(index, { end: e.target.value })} />
+                    <Field
+                      label={day.overnight ? 'Hora de salida (día siguiente)' : 'Hora de salida'}
+                      type="time"
+                      value={day.end}
+                      onChange={(e) => update(index, { end: e.target.value })}
+                    />
                     <Field
                       label="Comida (minutos)"
                       type="number"
@@ -277,6 +360,14 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
                     </p>
                   ) : (
                     <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                      {day.overnight && (
+                        <>
+                          <span className="font-medium text-indigo-700">
+                            Entra a las {day.start} y sale a las {day.end} del día siguiente ({formatHours(shiftMinutes(day))})
+                          </span>
+                          <span aria-hidden="true">·</span>
+                        </>
+                      )}
                       <span>
                         Puntual hasta las <strong className="text-emerald-700">{timeAfter(day.start, Number(day.late))}</strong>
                       </span>

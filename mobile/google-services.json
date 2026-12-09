@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1071642819776",
+    "project_id": "dessti-accesos",
+    "storage_bucket": "dessti-accesos.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1071642819776:android:b79a9461ac475b15498125",
+        "android_client_info": {
+          "package_name": "com.dessti.accesos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAbVV9DdHEbzVG0wSO230JJcg35rhxQLsY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

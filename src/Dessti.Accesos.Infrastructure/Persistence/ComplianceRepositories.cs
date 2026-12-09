@@ -111,6 +111,23 @@ internal sealed class ShiftRepository(AppDbContext db) : IShiftRepository
     public void Add(ShiftAssignment assignment) => db.ShiftAssignments.Add(assignment);
 
     public void Remove(ShiftAssignment assignment) => db.ShiftAssignments.Remove(assignment);
+
+    public async Task<IReadOnlyList<ShiftRule>> ListRulesAsync(IReadOnlySet<Guid>? employeeIds, DateOnly from, DateOnly to, CancellationToken ct)
+    {
+        // Con seguimiento: quien cambia una regla (terminarla, reabrirla) la guarda con SaveChanges.
+        var query = db.ShiftRules.Where(r => r.StartDate <= to && (r.EndDate == null || r.EndDate >= from));
+        if (employeeIds is not null)
+        {
+            var ids = employeeIds.ToList();
+            query = query.Where(r => ids.Contains(r.EmployeeId));
+        }
+
+        return await query.ToListAsync(ct);
+    }
+
+    public void AddRule(ShiftRule rule) => db.ShiftRules.Add(rule);
+
+    public void RemoveRule(ShiftRule rule) => db.ShiftRules.Remove(rule);
 }
 
 internal sealed class KioskRepository(AppDbContext db) : IKioskRepository

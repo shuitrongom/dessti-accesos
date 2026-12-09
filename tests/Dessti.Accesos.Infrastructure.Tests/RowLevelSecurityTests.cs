@@ -77,8 +77,8 @@ public class RowLevelSecurityTests
         }
 
         // 8 de TenantRowLevelSecurity + tenant_logos + employee_devices + access_attempts
-        // + incidences, shift_assignments, kiosks, integrity_seals y reminder_logs + employee_photos + push_devices.
-        Assert.Equal(18, protectedTables);
+        // + incidences, shift_assignments, kiosks, integrity_seals y reminder_logs + employee_photos + push_devices + shift_rules + face_enrollments + access_selfies.
+        Assert.Equal(21, protectedTables);
     }
 
     [Fact]

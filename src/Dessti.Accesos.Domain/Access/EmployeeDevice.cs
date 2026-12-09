@@ -115,6 +115,11 @@ public sealed record DeviceInfo(string Fingerprint, DeviceKind Kind, string Plat
             ua = ua[..EmployeeDevice.MaxUserAgentLength];
         }
 
+        if (ua.StartsWith(AppUserAgentPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return ParseApp(ua);
+        }
+
         string platform;
         string? model = null;
         var mobile = false;
@@ -169,6 +174,46 @@ public sealed record DeviceInfo(string Fingerprint, DeviceKind Kind, string Plat
         return new DeviceInfo(fingerprint, kind, platform, browser, model, ua);
     }
 
+    /// <summary>Prefijo que usa la app nativa en su agente de usuario.</summary>
+    public const string AppUserAgentPrefix = "DesstiAccesosApp/";
+
+    /// <summary>Versión de la app indicada en su agente de usuario ("DesstiAccesosApp/1.1.0 (...)").</summary>
+    public static bool TryGetAppVersion(string? userAgent, out Version version)
+    {
+        version = new Version(0, 0);
+        var ua = (userAgent ?? string.Empty).Trim();
+        if (!ua.StartsWith(AppUserAgentPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var rest = ua[AppUserAgentPrefix.Length..];
+        var end = rest.IndexOf(' ');
+        return Version.TryParse(end < 0 ? rest : rest[..end], out version!);
+    }
+
+    /// <summary>
+    /// App nativa: "DesstiAccesosApp/1.0.0 (iOS 18.2; iPhone 15 Pro; id=3f9c...)". El identificador de instalación
+    /// hace que el equipo sea el mismo aunque la app se actualice (el agente de usuario cambia con la versión).
+    /// </summary>
+    private static DeviceInfo ParseApp(string ua)
+    {
+        var open = ua.IndexOf('(');
+        var close = open < 0 ? -1 : ua.IndexOf(')', open);
+        var parts = open >= 0 && close > open
+            ? ua[(open + 1)..close].Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            : [];
+
+        var versionEnd = ua.IndexOf(' ');
+        var version = (versionEnd < 0 ? ua[AppUserAgentPrefix.Length..] : ua[AppUserAgentPrefix.Length..versionEnd]).Trim();
+        var platform = parts.Length > 0 ? parts[0] : "Desconocido";
+        var model = parts.Length > 1 ? parts[1] : null;
+        var installation = parts.FirstOrDefault(p => p.StartsWith("id=", StringComparison.OrdinalIgnoreCase));
+        var key = installation is { Length: > 3 } ? "APP|" + installation.ToUpperInvariant() : "APP|" + ua.ToUpperInvariant();
+        var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        return new DeviceInfo(fingerprint, DeviceKind.MobileApp, platform, $"App Dess-TI {version}".Trim(), model, ua);
+    }
+
     private static bool Has(string ua, string token) => ua.Contains(token, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>"Linux; Android 14; SM-S918B Build/..." → "SM-S918B".</summary>
@@ -211,6 +256,12 @@ public enum AccessRejection
 
     /// <summary>Código QR de kiosco vencido, alterado o de otra sede.</summary>
     InvalidKioskCode = 6,
+
+    /// <summary>El sistema operativo del teléfono avisó que la ubicación es simulada (GPS falso).</summary>
+    MockedLocation = 7,
+
+    /// <summary>La app no envió una selfie vigente (o la de referencia venció) para registrar el movimiento.</summary>
+    SelfieRequired = 8,
 }
 
 /// <summary>Intento de registro rechazado (fuera de geocerca, sin ubicación, secuencia inválida). Base de los "intentos" del reporte.</summary>

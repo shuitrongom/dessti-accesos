@@ -30,7 +30,8 @@ public sealed class ReminderService(
     IAppUrlProvider urls,
     IUnitOfWork unitOfWork,
     ILogger<ReminderService> logger,
-    TimeProvider clock)
+    TimeProvider clock,
+    IPushNotifier? push = null)
 {
     /// <summary>Minutos después de la tolerancia de retardo para recordar la entrada.</summary>
     public const int GraceMinutes = 15;
@@ -114,6 +115,14 @@ public sealed class ReminderService(
                 null,
                 "Registrar mi entrada",
                 urls.PageUrl("/")), ct);
+
+            if (push is not null)
+            {
+                await push.NotifyEmployeesAsync(
+                    [person.Id],
+                    new PushMessage("¿Ya registraste tu entrada?", $"Tu horario en {companyName} empezó a las {day.Start:HH\\:mm} y aún no hay registro.", "home"),
+                    ct);
+            }
         }
 
         return sent;

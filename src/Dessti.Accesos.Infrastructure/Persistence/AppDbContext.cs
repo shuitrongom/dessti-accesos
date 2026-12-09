@@ -23,6 +23,7 @@ public sealed class AppDbContext(
 {
     public DbSet<Incidence> Incidences => Set<Incidence>();
     public DbSet<ShiftAssignment> ShiftAssignments => Set<ShiftAssignment>();
+    public DbSet<ShiftRule> ShiftRules => Set<ShiftRule>();
     public DbSet<Kiosk> Kiosks => Set<Kiosk>();
     public DbSet<IntegritySeal> IntegritySeals => Set<IntegritySeal>();
     public DbSet<ReminderLog> ReminderLogs => Set<ReminderLog>();
@@ -35,6 +36,8 @@ public sealed class AppDbContext(
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EmployeePhoto> EmployeePhotos => Set<EmployeePhoto>();
     public DbSet<Domain.Notifications.PushDevice> PushDevices => Set<Domain.Notifications.PushDevice>();
+    public DbSet<FaceEnrollment> FaceEnrollments => Set<FaceEnrollment>();
+    public DbSet<AccessSelfie> AccessSelfies => Set<AccessSelfie>();
     public DbSet<WorkSite> WorkSites => Set<WorkSite>();
     public DbSet<AccessEvent> AccessEvents => Set<AccessEvent>();
     public DbSet<EmployeeDevice> EmployeeDevices => Set<EmployeeDevice>();
@@ -167,6 +170,8 @@ public sealed class AppDbContext(
         builder.Entity<Employee>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<EmployeePhoto>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<Domain.Notifications.PushDevice>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<FaceEnrollment>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<AccessSelfie>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<WorkSite>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<AccessEvent>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<EmployeeDevice>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
@@ -177,6 +182,7 @@ public sealed class AppDbContext(
         builder.Entity<AuditEntry>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<Incidence>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<ShiftAssignment>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<ShiftRule>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<Kiosk>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<IntegritySeal>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<ReminderLog>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
@@ -233,7 +239,7 @@ public sealed class AppDbContext(
         var now = _clock.GetUtcNow();
         var audited = ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-                && e.Entity is Employee or WorkSite or AttendancePolicy or Holiday or Incidence or ShiftAssignment or Kiosk)
+                && e.Entity is Employee or WorkSite or AttendancePolicy or Holiday or Incidence or ShiftAssignment or ShiftRule or Kiosk)
             .ToList();
 
         foreach (var entry in audited)

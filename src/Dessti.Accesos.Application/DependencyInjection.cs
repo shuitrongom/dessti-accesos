@@ -24,6 +24,8 @@ public static class DependencyInjection
         services.AddScoped<ListEmployeesHandler>();
         services.AddScoped<TeamScope>();
         services.AddScoped<EmployeePhotoHandlers>();
+        services.AddScoped<FaceHandlers>();
+        services.AddScoped<SelfieRetentionService>();
         services.AddScoped<Notifications.PushDeviceHandlers>();
         services.AddScoped<EmployeeAccessHandlers>();
         services.AddScoped<WorkModalityHandlers>();

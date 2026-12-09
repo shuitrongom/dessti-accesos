@@ -167,5 +167,8 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!response.ok) throw await parseError(response)
   if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  // Algunos endpoints responden 202/200 sin cuerpo (p. ej. forgot-password): no es un error.
+  const text = await response.text()
+  if (text.trim() === '') return undefined as T
+  return JSON.parse(text) as T
 }

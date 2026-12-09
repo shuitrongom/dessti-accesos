@@ -469,8 +469,7 @@ internal sealed class AuthService(
             return invalid;
         }
 
-        var resetToken = await users.GeneratePasswordResetTokenAsync(user);
-        var result = await users.ResetPasswordAsync(user, resetToken, newPassword);
+        var result = await ReplacePasswordAsync(user, newPassword);
         if (!result.Succeeded)
         {
             return new Error("auth.password_weak", string.Join(" ", result.Errors.Select(e => e.Description).Distinct()));
@@ -600,8 +599,7 @@ internal sealed class AuthService(
             return Error.NotFound("auth.account_not_found", "El empleado aún no tiene cuenta de acceso.");
         }
 
-        var token = await users.GeneratePasswordResetTokenAsync(user);
-        var reset = await users.ResetPasswordAsync(user, token, temporaryPassword);
+        var reset = await ReplacePasswordAsync(user, temporaryPassword);
         if (!reset.Succeeded)
         {
             return new Error("auth.password_weak", string.Join(" ", reset.Errors.Select(e => e.Description).Distinct()));
@@ -613,6 +611,28 @@ internal sealed class AuthService(
         await users.ResetAccessFailedCountAsync(user);
         await RevokeAllAsync(user.Id, clock.GetUtcNow(), ct);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Cambia la contraseña sin pasar por el token de Identity (<c>GeneratePasswordResetTokenAsync</c>): ese token exige
+    /// un proveedor de tokens por defecto que esta aplicación no registra (usa su propia tabla de enlaces), y sin él
+    /// lanzaba una excepción. Aquí se aplican las mismas reglas de contraseña, se guarda el nuevo hash y se renueva el
+    /// sello de seguridad, igual que lo hace Identity.
+    /// </summary>
+    private async Task<IdentityResult> ReplacePasswordAsync(AppUser user, string newPassword)
+    {
+        foreach (var validator in users.PasswordValidators)
+        {
+            var validation = await validator.ValidateAsync(users, user, newPassword);
+            if (!validation.Succeeded)
+            {
+                return validation;
+            }
+        }
+
+        user.PasswordHash = users.PasswordHasher.HashPassword(user, newPassword);
+        user.SecurityStamp = Guid.NewGuid().ToString();
+        return await users.UpdateAsync(user);
     }
 
     private Task<AppUser?> FindEmployeeUserAsync(Guid employeeId, CancellationToken ct)

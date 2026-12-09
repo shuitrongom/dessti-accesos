@@ -337,7 +337,7 @@ export interface RosterRow {
   employeeName: string
   department: string | null
   basePolicyId: string | null
-  assignments: { date: string; policyId: string | null; isRest: boolean; note: string | null }[]
+  assignments: { date: string; policyId: string | null; isRest: boolean; note: string | null; permanent?: boolean }[]
 }
 
 export interface Roster {
@@ -389,7 +389,7 @@ export interface AuditEntry {
 /* ───────────── Historial de accesos (bitácora) ───────────── */
 
 export type MovementOutcome = 'Accepted' | 'Rejected'
-export type AccessRejection = 'OutsideGeofence' | 'LocationRequired' | 'InvalidSequence' | 'LowAccuracy' | 'UnapprovedDevice' | 'InvalidKioskCode'
+export type AccessRejection = 'OutsideGeofence' | 'LocationRequired' | 'InvalidSequence' | 'LowAccuracy' | 'UnapprovedDevice' | 'InvalidKioskCode' | 'MockedLocation'
 
 export interface AccessMovement {
   id: string

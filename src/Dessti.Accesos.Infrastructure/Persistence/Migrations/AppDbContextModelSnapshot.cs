@@ -233,6 +233,90 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                     b.ToTable("access_events", (string)null);
                 });
 
+            modelBuilder.Entity("Dessti.Accesos.Domain.Access.AccessSelfie", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccessAttemptId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("access_attempt_id");
+
+                    b.Property<Guid?>("AccessEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("access_event_id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("content_type");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<bool?>("LivenessPassed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("liveness_passed");
+
+                    b.Property<double?>("MatchScore")
+                        .HasColumnType("double precision")
+                        .HasColumnName("match_score");
+
+                    b.Property<string>("Review")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("review");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<DateTimeOffset>("TakenAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("taken_at_utc");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_access_selfies");
+
+                    b.HasIndex("AccessAttemptId")
+                        .HasDatabaseName("ix_access_selfies_access_attempt_id");
+
+                    b.HasIndex("AccessEventId")
+                        .HasDatabaseName("ix_access_selfies_access_event_id");
+
+                    b.HasIndex("TakenAtUtc")
+                        .HasDatabaseName("ix_access_selfies_taken_at_utc");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_access_selfies_tenant_id");
+
+                    b.HasIndex("EmployeeId", "TakenAtUtc")
+                        .HasDatabaseName("ix_access_selfies_employee_id_taken_at_utc");
+
+                    b.ToTable("access_selfies", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_access_selfies_size", "octet_length(content) <= 262144");
+                        });
+                });
+
             modelBuilder.Entity("Dessti.Accesos.Domain.Access.EmployeeDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -321,6 +405,66 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_employee_devices_tenant_id_employee_id_fingerprint");
 
                     b.ToTable("employee_devices", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Access.FaceEnrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ConsentAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consent_at_utc");
+
+                    b.Property<string>("ConsentVersion")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("consent_version");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("content_type");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("EnrolledAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enrolled_at_utc");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_face_enrollments");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_face_enrollments_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_face_enrollments_tenant_id");
+
+                    b.ToTable("face_enrollments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_face_enrollments_size", "octet_length(content) <= 262144");
+                        });
                 });
 
             modelBuilder.Entity("Dessti.Accesos.Domain.Access.Kiosk", b =>
@@ -675,6 +819,66 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_shift_assignments_tenant_id_date");
 
                     b.ToTable("shift_assignments", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Attendance.ShiftRule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("PolicyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("policy_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.Property<string>("WeekdaysCode")
+                        .HasMaxLength(7)
+                        .HasColumnType("character(7)")
+                        .HasColumnName("weekdays_code")
+                        .IsFixedLength();
+
+                    b.HasKey("Id")
+                        .HasName("pk_shift_rules");
+
+                    b.HasIndex("PolicyId")
+                        .HasDatabaseName("ix_shift_rules_policy_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_shift_rules_tenant_id");
+
+                    b.HasIndex("EmployeeId", "StartDate")
+                        .HasDatabaseName("ix_shift_rules_employee_id_start_date");
+
+                    b.ToTable("shift_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_shift_rules_weekdays", "weekdays_code IS NULL OR weekdays_code ~ '^[01]{7}$'");
+                        });
                 });
 
             modelBuilder.Entity("Dessti.Accesos.Domain.Audit.AuditEntry", b =>
@@ -1853,6 +2057,23 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_access_events_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("Dessti.Accesos.Domain.Access.AccessSelfie", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_access_selfies_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_access_selfies_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Dessti.Accesos.Domain.Access.EmployeeDevice", b =>
                 {
                     b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
@@ -1868,6 +2089,23 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_employee_devices_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Access.FaceEnrollment", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithOne()
+                        .HasForeignKey("Dessti.Accesos.Domain.Access.FaceEnrollment", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_face_enrollments_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_face_enrollments_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Dessti.Accesos.Domain.Access.Kiosk", b =>
@@ -2008,6 +2246,29 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_shift_assignments_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Attendance.ShiftRule", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shift_rules_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Attendance.AttendancePolicy", null)
+                        .WithMany()
+                        .HasForeignKey("PolicyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_shift_rules_attendance_policies_policy_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_shift_rules_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Dessti.Accesos.Domain.Compliance.IntegritySeal", b =>

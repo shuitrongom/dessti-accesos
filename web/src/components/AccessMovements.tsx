@@ -48,6 +48,7 @@ export const rejectionLabels: Record<AccessRejection, string> = {
   LowAccuracy: 'GPS impreciso',
   UnapprovedDevice: 'Equipo no autorizado',
   InvalidKioskCode: 'Código de kiosco inválido',
+  MockedLocation: 'Ubicación simulada',
 }
 
 const rejectionHints: Record<AccessRejection, string> = {
@@ -57,6 +58,7 @@ const rejectionHints: Record<AccessRejection, string> = {
   LowAccuracy: 'El GPS del equipo reportó una precisión peor que la permitida para la zona; no se guardó el registro.',
   UnapprovedDevice: 'La empresa exige equipos autorizados y este aún no lo estaba; no se guardó el registro.',
   InvalidKioskCode: 'El código del kiosco había vencido o no era válido; no se guardó el registro.',
+  MockedLocation: 'El teléfono avisó que la ubicación era simulada (GPS falso); no se guardó el registro.',
 }
 
 const sourceCopy: Record<AccessSource, { label: string; icon: LucideIcon }> = {

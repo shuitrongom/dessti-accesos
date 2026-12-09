@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { CalendarRange, ChevronLeft, ChevronRight, Moon, Wand2 } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, Infinity as InfinityIcon, Moon, Wand2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { usePolicies, useRoster, useSetShifts } from '../api/queries'
@@ -73,6 +73,7 @@ export function ShiftsPage() {
             <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-accent-100 ring-1 ring-accent-300" /> Turno asignado</li>
             <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-indigo-200" /> Nocturno</li>
             <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-violet-100 ring-1 ring-violet-300" /> Descanso</li>
+            <li className="flex items-center gap-1.5"><InfinityIcon className="size-3.5 text-accent-700" aria-hidden="true" /> Permanente</li>
           </ul>
         </div>
 
@@ -132,9 +133,9 @@ export function ShiftsPage() {
                         return (
                           <td key={date} className="border-t border-slate-100 p-0.5">
                             <div
-                              title={cell?.note ?? undefined}
+                              title={[cell?.permanent ? 'Asignación permanente (sin fecha de fin)' : null, cell?.note].filter(Boolean).join(' · ') || undefined}
                               className={clsx(
-                                'grid h-11 place-items-center rounded-lg px-0.5 text-center leading-tight',
+                                'relative grid h-11 place-items-center rounded-lg px-0.5 text-center leading-tight',
                                 cell
                                   ? rest
                                     ? 'bg-violet-100 text-violet-800 ring-1 ring-violet-300'
@@ -158,6 +159,7 @@ export function ShiftsPage() {
                               ) : (
                                 <span className="text-[10px]">—</span>
                               )}
+                              {cell?.permanent && <InfinityIcon className="absolute right-0.5 top-0.5 size-2.5 opacity-70" aria-hidden="true" />}
                             </div>
                           </td>
                         )
@@ -184,6 +186,10 @@ function AssignPanel({ selected, policies, defaultFrom, onDone }: { selected: st
   const [to, setTo] = useState(defaultFrom)
   const [days, setDays] = useState<Set<Weekday>>(new Set())
   const [note, setNote] = useState('')
+  const [validity, setValidity] = useState<'period' | 'permanent'>('period')
+  const permanent = validity === 'permanent'
+  // Quitar una asignación permanente corta todo desde la fecha: no distingue días de la semana.
+  const showWeekdays = !(permanent && mode === 'Clear')
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -191,17 +197,23 @@ function AssignPanel({ selected, policies, defaultFrom, onDone }: { selected: st
       const result = await setShifts.mutateAsync({
         employeeIds: selected,
         from,
-        to,
+        to: permanent ? from : to,
         mode,
         policyId: mode === 'Policy' ? policyId || null : null,
-        weekdays: days.size > 0 ? [...days] : null,
+        weekdays: showWeekdays && days.size > 0 ? [...days] : null,
         note: note.trim() || null,
+        permanent,
       })
+      const recalculated = result.recalculated ? ` y se recalcularon ${result.recalculated} días` : ''
       toast(
         'success',
         mode === 'Clear'
-          ? `Se quitaron ${result.cleared} asignaciones.`
-          : `Se asignaron ${result.assigned} turnos${result.recalculated ? ` y se recalcularon ${result.recalculated} días` : ''}.`,
+          ? permanent
+            ? `Se quitó lo asignado desde esa fecha en adelante (${result.cleared} cambios)${recalculated}.`
+            : `Se quitaron ${result.cleared} asignaciones.`
+          : permanent
+            ? `Asignación permanente aplicada a ${result.assigned} ${result.assigned === 1 ? 'persona' : 'personas'}${recalculated}.`
+            : `Se asignaron ${result.assigned} turnos${recalculated}.`,
       )
       onDone()
     } catch (err) {
@@ -217,21 +229,49 @@ function AssignPanel({ selected, policies, defaultFrom, onDone }: { selected: st
             <Wand2 className="size-5 text-accent-600" aria-hidden="true" />
             Asignar a {selected.length === 0 ? 'las personas marcadas' : `${selected.length} ${selected.length === 1 ? 'persona' : 'personas'}`}
           </h2>
-          <p className="text-xs text-slate-500">Marca personas en la tabla, elige el periodo y aplica.</p>
+          <p className="text-xs text-slate-500">1) Marca personas en la tabla · 2) Elige qué y por cuánto tiempo · 3) Aplica.</p>
         </div>
         <ChoiceCards
-          legend="Qué asignar"
+          legend="1. Qué asignar"
           value={mode}
           onChange={setMode}
           options={[
             { value: 'Policy', label: 'Otra política', hint: 'Por ejemplo, turno nocturno' },
-            { value: 'Rest', label: 'Descanso', hint: 'Día libre en esas fechas' },
+            { value: 'Rest', label: 'Descanso', hint: 'Día libre' },
             { value: 'Clear', label: 'Quitar asignación', hint: 'Vuelve a su política habitual' },
           ]}
         />
+        <ChoiceCards
+          legend="2. Vigencia"
+          value={validity}
+          onChange={setValidity}
+          options={[
+            { value: 'period', label: 'Por periodo', hint: 'Con fecha de inicio y de fin' },
+            { value: 'permanent', label: 'Permanente', hint: 'Desde una fecha, sin fecha de fin' },
+          ]}
+        />
+        {permanent && (
+          <p className="flex items-start gap-2 rounded-xl bg-accent-50 px-3 py-2 text-xs text-accent-900 ring-1 ring-accent-200">
+            <InfinityIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              {mode === 'Clear'
+                ? 'Quita todo lo asignado a esas personas desde la fecha elegida en adelante, incluidas las asignaciones permanentes (las termina un día antes).'
+                : 'Aplica desde la fecha elegida en adelante, sin fecha de fin, hasta que la quites con «Quitar asignación» y vigencia permanente. Reemplaza lo asignado por fecha de ahí en adelante.'}
+            </span>
+          </p>
+        )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Desde" type="date" value={from} onChange={(e) => setFrom(e.target.value)} required />
-          <Field label="Hasta" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required />
+          <Field
+            label={permanent ? 'A partir del' : 'Desde'}
+            type="date"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value)
+              if (to < e.target.value) setTo(e.target.value)
+            }}
+            required
+          />
+          {!permanent && <Field label="Hasta" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required />}
           {mode === 'Policy' && (
             <SelectField label="Política" value={policyId} onChange={(e) => setPolicyId(e.target.value)} required>
               <option value="">Elige una política</option>
@@ -245,34 +285,40 @@ function AssignPanel({ selected, policies, defaultFrom, onDone }: { selected: st
           )}
           {mode !== 'Clear' && <Field label="Nota (opcional)" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />}
         </div>
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-700">Solo estos días (opcional)</legend>
-          <div className="flex flex-wrap gap-2">
-            {weekdays.map((d) => (
-              <button
-                key={d.value}
-                type="button"
-                aria-pressed={days.has(d.value)}
-                onClick={() =>
-                  setDays((current) => {
-                    const next = new Set(current)
-                    if (next.has(d.value)) next.delete(d.value)
-                    else next.add(d.value)
-                    return next
-                  })
-                }
-                className={clsx(
-                  'rounded-full px-3 py-1 text-xs font-medium ring-1',
-                  days.has(d.value) ? 'bg-brand-900 text-white ring-brand-900' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50',
-                )}
-              >
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {showWeekdays && (
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-slate-700">Solo estos días de la semana (opcional)</legend>
+            <div className="flex flex-wrap gap-2">
+              {weekdays.map((d) => (
+                <button
+                  key={d.value}
+                  type="button"
+                  aria-pressed={days.has(d.value)}
+                  onClick={() =>
+                    setDays((current) => {
+                      const next = new Set(current)
+                      if (next.has(d.value)) next.delete(d.value)
+                      else next.add(d.value)
+                      return next
+                    })
+                  }
+                  className={clsx(
+                    'rounded-full px-3 py-1 text-xs font-medium ring-1',
+                    days.has(d.value) ? 'bg-brand-900 text-white ring-brand-900' : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50',
+                  )}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
         <div className="flex justify-end">
-          <Button type="submit" loading={setShifts.isPending} disabled={selected.length === 0 || !from || !to || from > to || (mode === 'Policy' && !policyId)}>
+          <Button
+            type="submit"
+            loading={setShifts.isPending}
+            disabled={selected.length === 0 || !from || (!permanent && (!to || from > to)) || (mode === 'Policy' && !policyId)}
+          >
             <CalendarRange className="size-4" aria-hidden="true" />
             Aplicar al rol
           </Button>

@@ -142,6 +142,39 @@ internal sealed class EmployeePhotoConfiguration : IEntityTypeConfiguration<Empl
     }
 }
 
+internal sealed class FaceEnrollmentConfiguration : IEntityTypeConfiguration<FaceEnrollment>
+{
+    public void Configure(EntityTypeBuilder<FaceEnrollment> b)
+    {
+        b.ToTable("face_enrollments", t => t.HasCheckConstraint("ck_face_enrollments_size", $"octet_length(content) <= {FaceEnrollment.MaxBytes}"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ContentType).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Content).IsRequired();
+        b.Property(x => x.ConsentVersion).HasMaxLength(20).IsRequired();
+        b.HasIndex(x => x.EmployeeId).IsUnique();
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Employee>().WithOne().HasForeignKey<FaceEnrollment>(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+internal sealed class AccessSelfieConfiguration : IEntityTypeConfiguration<AccessSelfie>
+{
+    public void Configure(EntityTypeBuilder<AccessSelfie> b)
+    {
+        b.ToTable("access_selfies", t => t.HasCheckConstraint("ck_access_selfies_size", $"octet_length(content) <= {AccessSelfie.MaxBytes}"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.ContentType).HasMaxLength(30).IsRequired();
+        b.Property(x => x.Content).IsRequired();
+        b.Property(x => x.Review).HasConversion<string>().HasMaxLength(20).IsRequired();
+        b.HasIndex(x => new { x.EmployeeId, x.TakenAtUtc });
+        b.HasIndex(x => x.AccessEventId);
+        b.HasIndex(x => x.AccessAttemptId);
+        b.HasIndex(x => x.TakenAtUtc);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 internal sealed class PushDeviceConfiguration : IEntityTypeConfiguration<Domain.Notifications.PushDevice>
 {
     public void Configure(EntityTypeBuilder<Domain.Notifications.PushDevice> b)
@@ -360,6 +393,22 @@ internal sealed class ShiftAssignmentConfiguration : IEntityTypeConfiguration<Sh
         b.Ignore(x => x.IsRestDay);
         b.HasIndex(x => new { x.EmployeeId, x.Date }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.Date });
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<AttendancePolicy>().WithMany().HasForeignKey(x => x.PolicyId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class ShiftRuleConfiguration : IEntityTypeConfiguration<ShiftRule>
+{
+    public void Configure(EntityTypeBuilder<ShiftRule> b)
+    {
+        b.ToTable("shift_rules", t => t.HasCheckConstraint("ck_shift_rules_weekdays", "weekdays_code IS NULL OR weekdays_code ~ '^[01]{7}$'"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Note).HasMaxLength(ShiftAssignment.MaxNoteLength);
+        b.Property(x => x.WeekdaysCode).HasMaxLength(7).IsFixedLength();
+        b.Ignore(x => x.IsRestDay);
+        b.HasIndex(x => new { x.EmployeeId, x.StartDate });
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<Employee>().WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<AttendancePolicy>().WithMany().HasForeignKey(x => x.PolicyId).OnDelete(DeleteBehavior.Restrict);

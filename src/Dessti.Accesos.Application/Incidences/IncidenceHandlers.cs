@@ -86,7 +86,8 @@ public sealed class IncidenceHandlers(
     IEmailComposer composer,
     IAppUrlProvider urls,
     ILogger<IncidenceHandlers> logger,
-    TimeProvider clock)
+    TimeProvider clock,
+    Notifications.IPushNotifier? push = null)
 {
     public const int MaxPageSize = 100;
 
@@ -567,6 +568,13 @@ public sealed class IncidenceHandlers(
                 "Revisar solicitud",
                 urls.PageUrl("/incidencias"));
             await email.SendAsync(message, ct);
+            if (push is not null)
+            {
+                await push.NotifyEmployeesAsync(
+                    [manager.Id],
+                    new Notifications.PushMessage("Nueva solicitud por aprobar", $"{employee.FullName}: {TypeLabels[incidence.Type].ToLowerInvariant()}", "incidences"),
+                    ct);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -591,6 +599,16 @@ public sealed class IncidenceHandlers(
                 "Ver mis incidencias",
                 urls.PageUrl("/incidencias"));
             await email.SendAsync(message, ct);
+            if (push is not null)
+            {
+                await push.NotifyEmployeesAsync(
+                    [employee.Id],
+                    new Notifications.PushMessage(
+                        approved ? "Solicitud aprobada" : "Solicitud rechazada",
+                        $"Tu solicitud de {TypeLabels[incidence.Type].ToLowerInvariant()} fue {(approved ? "aprobada" : "rechazada")}.",
+                        "incidences"),
+                    ct);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

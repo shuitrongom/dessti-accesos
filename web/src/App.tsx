@@ -7,6 +7,7 @@ import { AppShell } from './layout/AppShell'
 import { DashboardPage } from './pages/DashboardPage'
 import { LoginPage } from './pages/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './pages/PasswordRecoveryPages'
+import { PrivacyPage } from './pages/PrivacyPage'
 
 // Pantallas de administración y de historial: se descargan solo al abrirlas.
 const AttendancePage = lazy(() => import('./pages/AttendancePage').then((m) => ({ default: m.AttendancePage })))
@@ -51,6 +52,8 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/olvide-contrasena" element={<ForgotPasswordPage />} />
       <Route path="/restablecer" element={<ResetPasswordPage />} />
+      {/* Aviso de privacidad: público, lo revisan las tiendas de aplicaciones y los usuarios sin sesión. */}
+      <Route path="/privacidad" element={<PrivacyPage />} />
       {/* Pantalla de la tableta: sin usuario, se autentica con su token de vinculación. */}
       <Route path="/kiosco" element={<Lazy><KioskDisplayPage /></Lazy>} />
       <Route element={<RequireAuth />}>

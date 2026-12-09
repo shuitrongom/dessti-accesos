@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantRepository, TenantRepository>();
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<Application.Notifications.IPushDeviceRepository, PushDeviceRepository>();
+        services.AddScoped<Application.Access.IFaceRepository, FaceRepository>();
         services.AddScoped<IWorkSiteRepository, WorkSiteRepository>();
         services.AddScoped<IAccessEventRepository, AccessEventRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
@@ -88,6 +89,12 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.UserAgent.ParseAdd("DesstiAccesos/1.0");
         });
 
+        // Notificaciones push: FCM (Android) y APNs (iPhone). Cada canal se activa solo si está configurado.
+        services.AddOptions<Push.PushOptions>().Bind(configuration.GetSection(Push.PushOptions.SectionName));
+        services.AddHttpClient(Push.PushSender.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<Application.Notifications.IPushSender, Push.PushSender>();
+        services.AddScoped<Application.Notifications.IPushNotifier, Application.Notifications.PushNotifier>();
+
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
         services.AddOptions<AppUrlOptions>().Bind(configuration.GetSection(AppUrlOptions.SectionName));
         services.AddSingleton<IEmailSender, MailKitEmailSender>();
@@ -136,6 +143,7 @@ public static class DependencyInjection
         services.AddOptions<JobsOptions>().Bind(configuration.GetSection(JobsOptions.SectionName));
         services.AddHostedService<AttendanceClosingWorker>();
         services.AddHostedService<ReminderWorker>();
+        services.AddHostedService<SelfieRetentionWorker>();
         services.AddHostedService<PlatformDigestWorker>();
 
         return services;

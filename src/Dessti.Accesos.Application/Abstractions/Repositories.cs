@@ -178,6 +178,12 @@ public interface IShiftRepository
     Task<IReadOnlyList<ShiftAssignment>> ListAsync(IReadOnlySet<Guid>? employeeIds, DateOnly from, DateOnly to, CancellationToken ct);
     void Add(ShiftAssignment assignment);
     void Remove(ShiftAssignment assignment);
+
+    /// <summary>Reglas permanentes cuya vigencia se cruza con el rango (con seguimiento: pueden modificarse al guardar).</summary>
+    Task<IReadOnlyList<ShiftRule>> ListRulesAsync(IReadOnlySet<Guid>? employeeIds, DateOnly from, DateOnly to, CancellationToken ct);
+
+    void AddRule(ShiftRule rule);
+    void RemoveRule(ShiftRule rule);
 }
 
 public interface IKioskRepository

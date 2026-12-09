@@ -1,0 +1,60 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import * as Notifications from 'expo-notifications'
+import { router, Stack } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
+import { StatusBar } from 'expo-status-bar'
+import { useEffect } from 'react'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { AuthProvider, useAuth } from '../src/auth/AuthContext'
+
+void SplashScreen.preventAutoHideAsync()
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: 1, staleTime: 15_000 } },
+})
+
+function Gate() {
+  const { status } = useAuth()
+  const lastResponse = Notifications.useLastNotificationResponse()
+
+  // Al tocar una notificación se abre la pantalla correspondiente (solo con sesión activa).
+  useEffect(() => {
+    if (status !== 'signedIn' || !lastResponse) return
+    const route = lastResponse.notification.request.content.data?.route
+    router.navigate(route === 'incidences' ? '/incidences' : '/')
+  }, [status, lastResponse])
+
+  useEffect(() => {
+    if (status !== 'loading') void SplashScreen.hideAsync()
+  }, [status])
+
+  if (status === 'loading') return null
+
+  return (
+    <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: '#071233' } }}>
+      <Stack.Protected guard={status === 'signedIn'}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'locked'}>
+        <Stack.Screen name="locked" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'signedOut'}>
+        <Stack.Screen name="login" />
+        <Stack.Screen name="forgot" options={{ animation: 'slide_from_right' }} />
+      </Stack.Protected>
+    </Stack>
+  )
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <StatusBar style="light" />
+          <Gate />
+        </AuthProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  )
+}

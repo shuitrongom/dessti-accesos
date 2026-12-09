@@ -67,6 +67,7 @@ internal sealed class ReportGenerator : IReportGenerator
         [AccessRejection.LowAccuracy] = "GPS impreciso",
         [AccessRejection.UnapprovedDevice] = "Equipo no autorizado",
         [AccessRejection.InvalidKioskCode] = "Código de kiosco inválido",
+    [AccessRejection.MockedLocation] = "Ubicación simulada",
     };
 
     public ReportFile AccessHistoryExcel(AccessHistoryReportData data)

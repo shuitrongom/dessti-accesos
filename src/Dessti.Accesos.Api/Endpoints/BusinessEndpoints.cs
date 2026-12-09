@@ -18,7 +18,9 @@ public sealed record RegisterAccessRequest(
     double? Longitude,
     AccessSource? Source,
     double? AccuracyMeters = null,
-    string? KioskCode = null);
+    string? KioskCode = null,
+    bool? LocationMocked = null,
+    Guid? SelfieId = null);
 
 /// <summary>
 /// Endpoints de cada empresa. Todos exigen un usuario que pertenezca a una empresa ("TenantUser");
@@ -32,6 +34,7 @@ internal static class BusinessEndpoints
         MapEmployees(app);
         MapEmployeePhotos(app);
         MapPushDevices(app);
+        app.MapFace();
         MapAttendance(app);
         MapSites(app);
         app.MapCompliance();
@@ -113,7 +116,9 @@ internal static class BusinessEndpoints
                 request.Longitude,
                 request.Source ?? AccessSource.Web,
                 request.AccuracyMeters,
-                request.KioskCode);
+                request.KioskCode,
+                request.LocationMocked ?? false,
+                request.SelfieId);
 
             if (await validator.CheckAsync(command, ct) is { } invalid)
             {

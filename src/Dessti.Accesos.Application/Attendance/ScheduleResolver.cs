@@ -24,6 +24,7 @@ public sealed class ScheduleResolver(IAttendanceRepository attendance, IShiftRep
 {
     private readonly Dictionary<Guid, AttendancePolicy?> _policies = [];
     private readonly Dictionary<(Guid, DateOnly), DaySchedule> _days = [];
+    private readonly Dictionary<Guid, IReadOnlyList<ShiftRule>> _rules = [];
 
     public async Task<DaySchedule> ForAsync(Employee employee, DateOnly date, CancellationToken ct)
     {
@@ -36,10 +37,12 @@ public sealed class ScheduleResolver(IAttendanceRepository attendance, IShiftRep
         var assignment = await shifts.GetAsync(employee.Id, date, ct);
         if (assignment is not null)
         {
-            var day = assignment.PolicyId is { } assigned
-                ? (await PolicyAsync(assigned, ct))?.DayFor(date.DayOfWeek)
-                : new PolicyDay(date.DayOfWeek, false, TimeOnly.MinValue, TimeOnly.MinValue, 0, 0);
-            schedule = new DaySchedule(date, day, assignment.PolicyId, true);
+            schedule = await FromRosterAsync(date, assignment.PolicyId, ct);
+        }
+        else if (ShiftRule.Winner(await RulesAsync(employee.Id, ct), date) is { } rule)
+        {
+            // Asignación permanente (sin fecha de fin) vigente ese día.
+            schedule = await FromRosterAsync(date, rule.PolicyId, ct);
         }
         else
         {
@@ -79,6 +82,28 @@ public sealed class ScheduleResolver(IAttendanceRepository attendance, IShiftRep
     {
         _days.Clear();
         _policies.Clear();
+        _rules.Clear();
+    }
+
+    /// <summary>Horario de un día que viene del rol de turnos: una política o un descanso (política nula).</summary>
+    private async Task<DaySchedule> FromRosterAsync(DateOnly date, Guid? policyId, CancellationToken ct)
+    {
+        var day = policyId is { } assigned
+            ? (await PolicyAsync(assigned, ct))?.DayFor(date.DayOfWeek)
+            : new PolicyDay(date.DayOfWeek, false, TimeOnly.MinValue, TimeOnly.MinValue, 0, 0);
+        return new DaySchedule(date, day, policyId, true);
+    }
+
+    /// <summary>Reglas permanentes del empleado (pocas): se leen una vez por petición.</summary>
+    private async Task<IReadOnlyList<ShiftRule>> RulesAsync(Guid employeeId, CancellationToken ct)
+    {
+        if (!_rules.TryGetValue(employeeId, out var list))
+        {
+            list = await shifts.ListRulesAsync(new HashSet<Guid> { employeeId }, DateOnly.MinValue, DateOnly.MaxValue, ct);
+            _rules[employeeId] = list;
+        }
+
+        return list;
     }
 
     private async Task<AttendancePolicy?> PolicyAsync(Guid id, CancellationToken ct)

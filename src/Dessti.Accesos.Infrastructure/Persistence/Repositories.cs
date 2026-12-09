@@ -70,6 +70,25 @@ internal sealed class DeviceRepository(AppDbContext db) : IDeviceRepository
     }
 }
 
+internal sealed class FaceRepository(AppDbContext db) : Application.Access.IFaceRepository
+{
+    public Task<FaceEnrollment?> GetEnrollmentAsync(Guid employeeId, CancellationToken ct) =>
+        db.FaceEnrollments.FirstOrDefaultAsync(e => e.EmployeeId == employeeId, ct);
+
+    public void AddEnrollment(FaceEnrollment enrollment) => db.FaceEnrollments.Add(enrollment);
+
+    public Task<AccessSelfie?> GetSelfieAsync(Guid id, CancellationToken ct) =>
+        db.AccessSelfies.FirstOrDefaultAsync(s => s.Id == id, ct);
+
+    public Task<AccessSelfie?> GetSelfieOfMovementAsync(Guid movementId, CancellationToken ct) =>
+        db.AccessSelfies.FirstOrDefaultAsync(s => s.AccessEventId == movementId || s.AccessAttemptId == movementId, ct);
+
+    public void AddSelfie(AccessSelfie selfie) => db.AccessSelfies.Add(selfie);
+
+    public Task<int> DeleteSelfiesOlderThanAsync(DateTimeOffset cutoffUtc, CancellationToken ct) =>
+        db.AccessSelfies.Where(s => s.TakenAtUtc < cutoffUtc).ExecuteDeleteAsync(ct);
+}
+
 internal sealed class PushDeviceRepository(AppDbContext db) : Application.Notifications.IPushDeviceRepository
 {
     public Task<Domain.Notifications.PushDevice?> GetByTokenAsync(string token, CancellationToken ct) =>
