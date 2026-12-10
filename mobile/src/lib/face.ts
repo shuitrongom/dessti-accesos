@@ -29,7 +29,7 @@ export async function analyzeFace(uri: string, imageWidth: number, imageHeight: 
       classificationMode: 'all',
       landmarkMode: 'none',
       contourMode: 'none',
-      minFaceSize: 0.15,
+      minFaceSize: 0.1,
     })
 
     const main = [...faces].sort((a, b) => b.frame.width * b.frame.height - a.frame.width * a.frame.height)[0]
@@ -61,10 +61,12 @@ export async function analyzeFace(uri: string, imageWidth: number, imageHeight: 
 export function frontProblem(r: FaceReading, requireEyesOpen = true): string | null {
   if (r.faces === 0) return 'Buscando tu rostro…'
   if (r.faces > 1) return 'Debes aparecer solo tú'
-  if (r.size < 0.3) return 'Acércate un poco'
-  if (r.size > 0.85) return 'Aléjate un poco'
-  if (r.offCenter > 0.22) return 'Centra tu rostro en el óvalo'
-  if (Math.abs(r.yaw) > 14 || Math.abs(r.roll) > 20) return 'Mira de frente, sin inclinar la cabeza'
-  if (requireEyesOpen && r.eyesOpen !== null && r.eyesOpen < 0.4) return 'Mantén los ojos abiertos'
+  // La foto del sensor es más ancha que lo que se ve en pantalla (la vista previa se recorta), por eso un rostro
+  // bien colocado en el óvalo ocupa una fracción moderada del ancho de la foto: los límites son holgados a propósito.
+  if (r.size < 0.17) return 'Acércate un poco'
+  if (r.size > 0.95) return 'Aléjate un poco'
+  if (r.offCenter > 0.32) return 'Centra tu rostro en el óvalo'
+  if (Math.abs(r.yaw) > 22 || Math.abs(r.roll) > 28) return 'Mira de frente, sin inclinar la cabeza'
+  if (requireEyesOpen && r.eyesOpen !== null && r.eyesOpen < 0.3) return 'Mantén los ojos abiertos'
   return null
 }

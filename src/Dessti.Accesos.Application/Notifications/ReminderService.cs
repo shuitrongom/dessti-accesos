@@ -5,6 +5,7 @@ using Dessti.Accesos.Domain.Attendance;
 using Dessti.Accesos.Domain.Compliance;
 using Dessti.Accesos.Domain.Employees;
 using Dessti.Accesos.Domain.Services;
+using Dessti.Accesos.Domain.Tenants;
 using Microsoft.Extensions.Logging;
 
 namespace Dessti.Accesos.Application.Notifications;
@@ -47,7 +48,19 @@ public sealed class ReminderService(
         }
 
         var tz = TimeZoneInfo.FindSystemTimeZoneById(tenant.TimeZoneId);
-        var sent = 0;
+        var sent = await SubscriptionNoticesAsync(tenant, ct);
+
+        // Con la suscripción vencida (pasada la tolerancia) nadie puede entrar: no tiene caso recordar la entrada.
+        if (tenant.SubscriptionStateOn(tenant.LocalToday(clock.GetUtcNow())) == SubscriptionState.Expired)
+        {
+            if (sent > 0)
+            {
+                await unitOfWork.SaveChangesAsync(ct);
+            }
+
+            return sent;
+        }
+
         if (tenant.SendCheckInReminders)
         {
             sent += await CheckInRemindersAsync(tenant.Id, tenant.Name, tz, ct);
@@ -61,6 +74,60 @@ public sealed class ReminderService(
         if (sent > 0)
         {
             await unitOfWork.SaveChangesAsync(ct);
+        }
+
+        return sent;
+    }
+
+    /// <summary>
+    /// Avisa a los administradores de la empresa cuando la suscripción vence en 7, 3 o 1 días, el día del vencimiento
+    /// y cada día de la tolerancia. Un aviso por administrador y por día.
+    /// </summary>
+    private async Task<int> SubscriptionNoticesAsync(Tenant tenant, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        var today = tenant.LocalToday(now);
+        if (tenant.SubscriptionDaysLeft(today) is not { } daysLeft || daysLeft < -Tenant.SubscriptionGraceDays || (daysLeft > 0 && daysLeft is not (7 or 3 or 1)))
+        {
+            return 0;
+        }
+
+        var people = (await employees.ListAsync(null, true, 1, MaxPeople, ct)).Items.ToList();
+        var accounts = await auth.GetEmployeeAccountsAsync(people.Select(p => p.Id).ToList(), ct);
+        var ends = tenant.SubscriptionEndsOn!.Value;
+        var sent = 0;
+
+        foreach (var admin in people)
+        {
+            if (accounts.GetValueOrDefault(admin.Id) is not { IsActive: true, Role: Roles.Admin }
+                || await reminders.WasSentAsync(admin.Id, today, ReminderKind.SubscriptionExpiry, ct))
+            {
+                continue;
+            }
+
+            reminders.Add(ReminderLog.Create(tenant.Id, admin.Id, today, ReminderKind.SubscriptionExpiry, now));
+            sent++;
+            var (subject, heading, text) = daysLeft switch
+            {
+                > 1 => ($"Tu suscripción vence en {daysLeft} días", "Tu suscripción está por vencer", $"La suscripción de {tenant.Name} vence el {ends:dd/MM/yyyy} (en {daysLeft} días)."),
+                1 => ("Tu suscripción vence mañana", "Tu suscripción vence mañana", $"La suscripción de {tenant.Name} vence mañana, {ends:dd/MM/yyyy}."),
+                0 => ("Tu suscripción vence hoy", "Tu suscripción vence hoy", $"La suscripción de {tenant.Name} vence hoy, {ends:dd/MM/yyyy}."),
+                _ => ("Tu suscripción venció", "Tu suscripción venció", $"La suscripción de {tenant.Name} venció el {ends:dd/MM/yyyy}. El acceso se bloqueará el {ends.AddDays(Tenant.SubscriptionGraceDays + 1):dd/MM/yyyy} si no se renueva."),
+            };
+
+            await SafeSendAsync(composer.Notice(
+                admin.Email,
+                admin.FullName,
+                $"{subject} — Dessti Accesos",
+                heading,
+                [
+                    text,
+                    "Para renovar, contacta a Dess-TI. Cuando el pago se valide, la suscripción se activa desde el panel y no pierdes ningún dato.",
+                    $"Al terminar la tolerancia de {Tenant.SubscriptionGraceDays} días, ningún usuario de la empresa podrá iniciar sesión hasta que se renueve.",
+                ],
+                null,
+                null,
+                null), ct);
         }
 
         return sent;

@@ -16,6 +16,8 @@ public sealed record LogoFile(byte[] Content, string ContentType, string ETag);
 public sealed record SecuritySettingsDto(int MaxGpsAccuracyMeters, bool RequireApprovedDevices, bool SendCheckInReminders, bool SendWeeklySummary);
 
 /// <summary>Mensajes propios de la empresa en los correos; null usa el texto estándar.</summary>
+public sealed record SubscriptionInfoDto(DateOnly? EndsOn, SubscriptionState State, int? DaysLeft, int GraceDays);
+
 public sealed record EmailTextsDto(string? Welcome, string? PasswordIssued, string? AccessSuspended);
 
 public sealed class EmailTextsValidator : AbstractValidator<EmailTextsDto>
@@ -50,6 +52,19 @@ public sealed class BrandingHandlers(
     {
         var tenant = await tenants.GetAsync(currentUser.TenantId, ct);
         return tenant is null ? NotFound : ToDto(tenant);
+    }
+
+    /// <summary>Vigencia de la suscripción de la empresa del usuario (para avisar con tiempo a los administradores).</summary>
+    public async Task<Result<SubscriptionInfoDto>> GetSubscriptionAsync(CancellationToken ct)
+    {
+        var tenant = await tenants.GetAsync(currentUser.TenantId, ct);
+        if (tenant is null)
+        {
+            return NotFound;
+        }
+
+        var today = tenant.LocalToday(clock.GetUtcNow());
+        return new SubscriptionInfoDto(tenant.SubscriptionEndsOn, tenant.SubscriptionStateOn(today), tenant.SubscriptionDaysLeft(today), Tenant.SubscriptionGraceDays);
     }
 
     public async Task<Result<BrandingDto>> UpdateColorsAsync(UpdateBrandingCommand command, CancellationToken ct)

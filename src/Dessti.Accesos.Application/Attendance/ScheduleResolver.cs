@@ -54,6 +54,10 @@ public sealed class ScheduleResolver(IAttendanceRepository attendance, IShiftRep
         return schedule;
     }
 
+    /// <summary>Reglas de tiempo extra de la política que rige el día (las de siempre si no hay política).</summary>
+    public async Task<OvertimeRules> OvertimeRulesAsync(DaySchedule schedule, CancellationToken ct) =>
+        schedule.PolicyId is { } policyId && await PolicyAsync(policyId, ct) is { } policy ? policy.Overtime : OvertimeRules.Default;
+
     /// <summary>Inicio y fin (exclusivo) del día laboral, en UTC.</summary>
     public async Task<(DateTimeOffset StartUtc, DateTimeOffset EndUtc)> BoundsAsync(Employee employee, DateOnly date, TimeZoneInfo tz, CancellationToken ct)
     {

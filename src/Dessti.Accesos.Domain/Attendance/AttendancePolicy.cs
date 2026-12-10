@@ -29,6 +29,44 @@ public sealed record PolicyDay(
     public DateTime ScheduledEnd(DateOnly date) => (IsOvernight ? date.AddDays(1) : date).ToDateTime(End);
 }
 
+/// <summary>
+/// Reglas de tiempo extra de una política (se suman a los topes de la LFT, nunca los relajan).
+/// </summary>
+/// <param name="RequireAuthorization">Solo cuenta como tiempo extra pagable lo que tenga una autorización aprobada; el resto se reporta aparte.</param>
+/// <param name="ThresholdMinutes">Minutos que debe superar el excedente diario para contar como tiempo extra (0 = desde el primer minuto).</param>
+/// <param name="RoundingMinutes">El excedente diario se redondea hacia abajo a bloques de este tamaño (0 = sin redondeo).</param>
+public sealed record OvertimeRules(bool RequireAuthorization = false, int ThresholdMinutes = 0, int RoundingMinutes = 0)
+{
+    public const int MaxThresholdMinutes = 120;
+
+    private static readonly int[] AllowedRounding = [0, 5, 10, 15, 30, 60];
+
+    public static OvertimeRules Default { get; } = new();
+
+    public Error? Validate()
+    {
+        if (ThresholdMinutes is < 0 or > MaxThresholdMinutes)
+        {
+            return new Error("policy.overtime_threshold", $"El mínimo para contar tiempo extra debe estar entre 0 y {MaxThresholdMinutes} minutos.");
+        }
+
+        return AllowedRounding.Contains(RoundingMinutes)
+            ? null
+            : new Error("policy.overtime_rounding", "El redondeo debe ser de 0, 5, 10, 15, 30 o 60 minutos.");
+    }
+
+    /// <summary>Excedente diario que cuenta como tiempo extra después del mínimo y del redondeo.</summary>
+    public int Apply(int extraMinutes)
+    {
+        if (extraMinutes <= 0 || extraMinutes < ThresholdMinutes)
+        {
+            return 0;
+        }
+
+        return RoundingMinutes > 1 ? extraMinutes / RoundingMinutes * RoundingMinutes : extraMinutes;
+    }
+}
+
 /// <summary>Política de asistencia: horario semanal con tolerancias de retardo y falta.</summary>
 public sealed class AttendancePolicy : TenantEntity
 {
@@ -40,8 +78,19 @@ public sealed class AttendancePolicy : TenantEntity
     public bool IsActive { get; private set; } = true;
     public IReadOnlyList<PolicyDay> Days => _days;
 
-    public static Result<AttendancePolicy> Create(Guid tenantId, string name, IEnumerable<PolicyDay> days)
+    public bool RequireOvertimeAuthorization { get; private set; }
+    public int OvertimeThresholdMinutes { get; private set; }
+    public int OvertimeRoundingMinutes { get; private set; }
+
+    public OvertimeRules Overtime => new(RequireOvertimeAuthorization, OvertimeThresholdMinutes, OvertimeRoundingMinutes);
+
+    public static Result<AttendancePolicy> Create(Guid tenantId, string name, IEnumerable<PolicyDay> days, OvertimeRules? overtime = null)
     {
+        if ((overtime ?? OvertimeRules.Default).Validate() is { } overtimeError)
+        {
+            return overtimeError;
+        }
+
         if (string.IsNullOrWhiteSpace(name))
         {
             return new Error("policy.name_required", "El nombre de la política es obligatorio.");
@@ -89,7 +138,15 @@ public sealed class AttendancePolicy : TenantEntity
             }
         }
 
-        var policy = new AttendancePolicy { TenantId = tenantId, Name = name.Trim() };
+        var rules = overtime ?? OvertimeRules.Default;
+        var policy = new AttendancePolicy
+        {
+            TenantId = tenantId,
+            Name = name.Trim(),
+            RequireOvertimeAuthorization = rules.RequireAuthorization,
+            OvertimeThresholdMinutes = rules.ThresholdMinutes,
+            OvertimeRoundingMinutes = rules.RoundingMinutes,
+        };
         policy._days.AddRange(list);
         return policy;
     }
@@ -105,14 +162,19 @@ public sealed class AttendancePolicy : TenantEntity
 
 
     /// <summary>Reemplaza el nombre y el horario completo. La validación es la misma que en el alta.</summary>
-    public Result Update(string name, IEnumerable<PolicyDay> days)
+    public Result Update(string name, IEnumerable<PolicyDay> days, OvertimeRules? overtime = null)
     {
-        var validated = Create(TenantId, name, days);
+        // Sin reglas nuevas se conservan las vigentes (quien llama sin ese dato no las pierde).
+        var rules = overtime ?? Overtime;
+        var validated = Create(TenantId, name, days, rules);
         if (validated.IsFailure)
         {
             return validated.Error!;
         }
 
+        RequireOvertimeAuthorization = rules.RequireAuthorization;
+        OvertimeThresholdMinutes = rules.ThresholdMinutes;
+        OvertimeRoundingMinutes = rules.RoundingMinutes;
         Name = validated.Value.Name;
         _days.Clear();
         _days.AddRange(validated.Value.Days);

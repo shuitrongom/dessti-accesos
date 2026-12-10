@@ -21,7 +21,16 @@ public sealed record TenantRowDto(
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? SuspendedAtUtc,
     int? EmployeeLimit,
-    decimal Balance);
+    decimal Balance,
+    DateOnly? SubscriptionEndsOn = null,
+    SubscriptionState SubscriptionState = SubscriptionState.Unlimited,
+    int? SubscriptionDaysLeft = null);
+
+/// <summary>
+/// Renovación o ajuste de la suscripción. Con <paramref name="Months"/> se suma ese número de meses (1, 3, 6, 12…) a la
+/// vigencia actual; con <paramref name="EndsOn"/> se fija una fecha exacta. Sin ninguno se quita el vencimiento.
+/// </summary>
+public sealed record SetSubscriptionCommand(int? Months, DateOnly? EndsOn, string? Notes);
 
 public sealed record BillingChangeDto(
     Guid Id,
@@ -226,6 +235,7 @@ public interface IPlatformService
     Task<Result<TenantStatementDto>> RecordPaymentAsync(Guid tenantId, RecordPaymentCommand command, CancellationToken ct);
     Task<Result<TenantStatementDto>> VoidPaymentAsync(Guid paymentId, VoidPaymentCommand command, CancellationToken ct);
     Task<Result<TenantRowDto>> SetPlanAsync(Guid tenantId, SetPlanCommand command, CancellationToken ct);
+    Task<Result<TenantRowDto>> SetSubscriptionAsync(Guid tenantId, SetSubscriptionCommand command, CancellationToken ct);
 
     Task<Result<IReadOnlyList<AnnouncementDto>>> ListAnnouncementsAsync(CancellationToken ct);
     Task<Result<AnnouncementDto>> CreateAnnouncementAsync(CreateAnnouncementCommand command, CancellationToken ct);
@@ -248,6 +258,16 @@ public sealed class RecordPaymentValidator : AbstractValidator<RecordPaymentComm
 public sealed class VoidPaymentValidator : AbstractValidator<VoidPaymentCommand>
 {
     public VoidPaymentValidator() => RuleFor(x => x.Reason).NotEmpty().MaximumLength(TenantPayment.MaxNotesLength);
+}
+
+public sealed class SetSubscriptionValidator : AbstractValidator<SetSubscriptionCommand>
+{
+    public SetSubscriptionValidator()
+    {
+        RuleFor(x => x.Months).InclusiveBetween(1, 60).When(x => x.Months is not null);
+        RuleFor(x => x).Must(x => x.Months is null || x.EndsOn is null).WithMessage("Indica los meses o la fecha, no ambos.");
+        RuleFor(x => x.Notes).MaximumLength(300);
+    }
 }
 
 public sealed class SetPlanValidator : AbstractValidator<SetPlanCommand>

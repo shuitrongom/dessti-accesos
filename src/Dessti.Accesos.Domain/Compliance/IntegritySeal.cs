@@ -65,6 +65,9 @@ public enum ReminderKind
 
     /// <summary>Resumen semanal para administradores y supervisores.</summary>
     WeeklySummary = 2,
+
+    /// <summary>Aviso a los administradores de que la suscripción de la empresa vence o venció.</summary>
+    SubscriptionExpiry = 3,
 }
 
 /// <summary>Constancia de que un recordatorio ya se envió (evita duplicados aunque el proceso se reinicie).</summary>

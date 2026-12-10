@@ -51,7 +51,7 @@ internal sealed class ReminderWorker(
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             tenantIds = await db.WithSystemScopeAsync(
                 () => db.Tenants.IgnoreQueryFilters()
-                    .Where(t => t.IsActive && (t.SendCheckInReminders || t.SendWeeklySummary))
+                    .Where(t => t.IsActive && (t.SendCheckInReminders || t.SendWeeklySummary || t.SubscriptionEndsOn != null))
                     .Select(t => t.Id)
                     .ToListAsync(ct),
                 ct);

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Dessti.Accesos.Application.Abstractions;
 using Dessti.Accesos.Domain.Common;
+using Dessti.Accesos.Domain.Tenants;
 using Dessti.Accesos.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -90,9 +91,9 @@ internal sealed class AuthService(
             return InvalidCode;
         }
 
-        if (!await TenantIsActiveAsync(user, ct))
+        if (await TenantAccessErrorAsync(user, ct) is { } tenantError)
         {
-            return TenantSuspended;
+            return tenantError;
         }
 
         await users.ResetAccessFailedCountAsync(user);
@@ -234,9 +235,9 @@ internal sealed class AuthService(
         }
 
         // La contraseña se valida primero para no revelar el estado de la empresa a quien no conoce las credenciales.
-        if (!await TenantIsActiveAsync(user, ct))
+        if (await TenantAccessErrorAsync(user, ct) is { } tenantError)
         {
-            return TenantSuspended;
+            return tenantError;
         }
 
         return user;
@@ -304,9 +305,9 @@ internal sealed class AuthService(
             return InvalidCredentials;
         }
 
-        if (!await TenantIsActiveAsync(user, ct))
+        if (await TenantAccessErrorAsync(user, ct) is { } tenantError)
         {
-            return TenantSuspended;
+            return tenantError;
         }
 
         var pair = await IssueAsync(user, ipAddress, ct);
@@ -734,6 +735,31 @@ internal sealed class AuthService(
     private async Task<bool> TenantIsActiveAsync(AppUser user, CancellationToken ct) =>
         user.TenantId is not { } tenantId
         || await db.WithTenantScopeAsync(tenantId, () => db.Tenants.AnyAsync(t => t.Id == tenantId && t.IsActive, ct), ct);
+
+    private static readonly Error SubscriptionExpired = Error.Unauthorized(
+        "auth.subscription_expired",
+        "La suscripción de tu empresa venció. Contacta a tu administrador o a Dess-TI para que se valide el pago y se reactive.");
+
+    /// <summary>
+    /// Por qué una cuenta de empresa no puede entrar: empresa suspendida o suscripción vencida (pasada la tolerancia).
+    /// Null si puede entrar. El super administrador (sin empresa) nunca se bloquea.
+    /// </summary>
+    private async Task<Error?> TenantAccessErrorAsync(AppUser user, CancellationToken ct)
+    {
+        if (user.TenantId is not { } tenantId)
+        {
+            return null;
+        }
+
+        var tenant = await db.WithTenantScopeAsync(tenantId, () => db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct), ct);
+        if (tenant is null || !tenant.IsActive)
+        {
+            return TenantSuspended;
+        }
+
+        var now = clock.GetUtcNow();
+        return tenant.SubscriptionStateOn(tenant.LocalToday(now)) == SubscriptionState.Expired ? SubscriptionExpired : null;
+    }
 
     private async Task<Result<TokenPair>> IssueAsync(AppUser user, string? ipAddress, CancellationToken ct)
     {

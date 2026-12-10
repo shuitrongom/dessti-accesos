@@ -499,11 +499,22 @@ export interface PolicyDay {
   mealMinutes: number
 }
 
+/** Reglas de tiempo extra de una política (se suman a los topes de la LFT, nunca los relajan). */
+export interface OvertimeRules {
+  /** Solo cuenta como extra pagable lo que tenga una autorización aprobada. */
+  requireAuthorization: boolean
+  /** Minutos que debe superar el excedente diario para contar como extra. */
+  thresholdMinutes: number
+  /** Redondeo hacia abajo del excedente diario a bloques de estos minutos (0 = sin redondeo). */
+  roundingMinutes: number
+}
+
 export interface Policy {
   id: string
   name: string
   isActive: boolean
   days: PolicyDay[]
+  overtime?: OvertimeRules | null
 }
 
 export interface Holiday {
@@ -559,6 +570,21 @@ export interface TenantRow {
   employeeLimit: number | null
   /** Positivo: lo que debe. Negativo: saldo a favor. */
   balance: number
+  /** Último día de la suscripción; null = sin vencimiento. */
+  subscriptionEndsOn: string | null
+  subscriptionState: SubscriptionState
+  /** Días que faltan para vencer (negativo: ya venció). */
+  subscriptionDaysLeft: number | null
+}
+
+export type SubscriptionState = 'Unlimited' | 'Active' | 'Grace' | 'Expired'
+
+/** Vigencia de la suscripción de la empresa del usuario. */
+export interface SubscriptionInfo {
+  endsOn: string | null
+  state: SubscriptionState
+  daysLeft: number | null
+  graceDays: number
 }
 
 export interface BillingChange {

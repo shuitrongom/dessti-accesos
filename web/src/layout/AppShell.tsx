@@ -28,6 +28,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useBranding, useLogoUrl, usePendingIncidences, usePlatformAlerts } from '../api/queries'
 import { AnnouncementBanner } from '../components/AnnouncementBanner'
+import { SubscriptionBanner } from '../components/SubscriptionBanner'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { PhotoEditorModal } from '../components/PhotoEditorModal'
 import type { Role } from '../api/types'
@@ -292,6 +293,7 @@ export function AppShell() {
           <TopBar {...accountActions} title={currentTitle(items, location.pathname)} bell={bell} showRealtime={isTenantUser} />
           <main id="contenido" className="min-w-0 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
             <div className="mx-auto max-w-6xl">
+              <SubscriptionBanner enabled={isTenantUser && hasRole('Admin')} />
               <AnnouncementBanner enabled={isTenantUser} />
             </div>
             <div className="animate-page mx-auto max-w-6xl" key={location.pathname}>

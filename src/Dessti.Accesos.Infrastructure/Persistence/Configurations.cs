@@ -26,6 +26,7 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(x => x.AccessSuspendedEmailText).HasMaxLength(Tenant.MaxEmailTextLength);
         b.Property(x => x.BillingCycle).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.BillingAmount).HasPrecision(12, 2);
+        b.Property(x => x.SubscriptionEndsOn);
         b.Ignore(x => x.MonthlyEquivalent);
         b.Ignore(x => x.HasLogo);
         b.HasIndex(x => x.IsActive);
@@ -271,6 +272,10 @@ internal sealed class AttendancePolicyConfiguration : IEntityTypeConfiguration<A
         b.ToTable("attendance_policies");
         b.HasKey(x => x.Id);
         b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+        b.Property(x => x.RequireOvertimeAuthorization).HasDefaultValue(false);
+        b.Property(x => x.OvertimeThresholdMinutes).HasDefaultValue(0);
+        b.Property(x => x.OvertimeRoundingMinutes).HasDefaultValue(0);
+        b.Ignore(x => x.Overtime);
         b.HasIndex(x => new { x.TenantId, x.Name }).IsUnique();
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
 

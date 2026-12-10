@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { Activity, Clock, Gauge, History, KeyRound, PauseCircle, Pencil, PlayCircle, Plus, Receipt, Search, Users, Wallet, Wand2 } from 'lucide-react'
-import { BalanceChip, PaymentsModal, PlanModal } from '../components/TenantCommerce'
+import { Activity, CalendarClock, Clock, Gauge, History, KeyRound, PauseCircle, Pencil, PlayCircle, Plus, Receipt, Search, Users, Wallet, Wand2 } from 'lucide-react'
+import { BalanceChip, PaymentsModal, PlanModal, SubscriptionChip, SubscriptionModal } from '../components/TenantCommerce'
 import { StatusDot } from '../components/TechHero'
 import { tenantHealth, tenantHealthLook } from '../lib/platform'
 import { useMemo, useState, type FormEvent } from 'react'
@@ -103,6 +103,7 @@ export function TenantsPage() {
   const [renaming, setRenaming] = useState<TenantRow | null>(null)
   const [paymentsFor, setPaymentsFor] = useState<TenantRow | null>(null)
   const [planFor, setPlanFor] = useState<TenantRow | null>(null)
+  const [subscriptionFor, setSubscriptionFor] = useState<TenantRow | null>(null)
   const activity = usePlatformActivity()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<TenantFilter>('all')
@@ -234,6 +235,7 @@ export function TenantsPage() {
                     <p className="mt-0.5 truncate text-sm text-slate-500">{tenant.adminEmail ?? 'Sin administrador'}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <BalanceChip balance={tenant.balance} currency={currency} />
+                      <SubscriptionChip tenant={tenant} />
                       <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
                         <Gauge className="size-3" aria-hidden="true" />
                         {tenant.employeeLimit === null ? 'Sin límite' : `${tenant.activeEmployees}/${tenant.employeeLimit} empleados`}
@@ -290,6 +292,10 @@ export function TenantsPage() {
                       <Receipt className="size-4" aria-hidden="true" />
                       Pagos
                     </Button>
+                    <Button variant="secondary" onClick={() => setSubscriptionFor(tenant)}>
+                      <CalendarClock className="size-4" aria-hidden="true" />
+                      Suscripción
+                    </Button>
                     <Button variant="secondary" onClick={() => setPlanFor(tenant)}>
                       <Gauge className="size-4" aria-hidden="true" />
                       Plan
@@ -310,6 +316,7 @@ export function TenantsPage() {
       <BillingModal tenant={billingFor} onClose={() => setBillingFor(null)} currency={currency} />
       <PaymentsModal tenant={paymentsFor} currency={currency} onClose={() => setPaymentsFor(null)} />
       <PlanModal tenant={planFor} onClose={() => setPlanFor(null)} />
+      <SubscriptionModal tenant={subscriptionFor} onClose={() => setSubscriptionFor(null)} />
       <Modal open={renaming !== null} title="Cambiar nombre de la empresa" onClose={() => setRenaming(null)}>
         {renaming && <RenameTenantForm key={renaming.id} tenant={renaming} onClose={() => setRenaming(null)} />}
       </Modal>

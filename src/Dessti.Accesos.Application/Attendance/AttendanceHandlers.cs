@@ -14,16 +14,23 @@ public sealed record PolicyDayDto(
     int AbsenceThresholdMinutes,
     int MealMinutes);
 
-public sealed record PolicyDto(Guid Id, string Name, bool IsActive, IReadOnlyList<PolicyDayDto> Days)
+public sealed record OvertimeRulesDto(bool RequireAuthorization, int ThresholdMinutes, int RoundingMinutes)
+{
+    public OvertimeRules ToRules() => new(RequireAuthorization, ThresholdMinutes, RoundingMinutes);
+}
+
+public sealed record PolicyDto(Guid Id, string Name, bool IsActive, IReadOnlyList<PolicyDayDto> Days, OvertimeRulesDto? Overtime = null)
 {
     public static PolicyDto From(AttendancePolicy p) => new(
         p.Id,
         p.Name,
         p.IsActive,
-        p.Days.Select(d => new PolicyDayDto(d.Day, d.IsWorkday, d.Start, d.End, d.LateToleranceMinutes, d.AbsenceThresholdMinutes, d.MealMinutes)).ToList());
+        p.Days.Select(d => new PolicyDayDto(d.Day, d.IsWorkday, d.Start, d.End, d.LateToleranceMinutes, d.AbsenceThresholdMinutes, d.MealMinutes)).ToList(),
+        new OvertimeRulesDto(p.RequireOvertimeAuthorization, p.OvertimeThresholdMinutes, p.OvertimeRoundingMinutes));
 }
 
-public sealed record CreatePolicyCommand(string Name, IReadOnlyList<PolicyDayDto> Days);
+/// <param name="Overtime">Reglas de tiempo extra; null al editar conserva las que ya tenía la política.</param>
+public sealed record CreatePolicyCommand(string Name, IReadOnlyList<PolicyDayDto> Days, OvertimeRulesDto? Overtime = null);
 
 public sealed class CreatePolicyValidator : AbstractValidator<CreatePolicyCommand>
 {
@@ -39,7 +46,7 @@ public sealed class PolicyHandlers(IAttendanceRepository attendance, ICurrentUse
     public async Task<Result<PolicyDto>> CreateAsync(CreatePolicyCommand command, CancellationToken ct)
     {
         var days = command.Days.Select(d => new PolicyDay(d.Day, d.IsWorkday, d.Start, d.End, d.LateToleranceMinutes, d.AbsenceThresholdMinutes, d.MealMinutes));
-        var created = AttendancePolicy.Create(currentUser.TenantId, command.Name, days);
+        var created = AttendancePolicy.Create(currentUser.TenantId, command.Name, days, command.Overtime?.ToRules());
         if (created.IsFailure)
         {
             return created.Error!;
@@ -59,7 +66,7 @@ public sealed class PolicyHandlers(IAttendanceRepository attendance, ICurrentUse
         }
 
         var days = command.Days.Select(d => new PolicyDay(d.Day, d.IsWorkday, d.Start, d.End, d.LateToleranceMinutes, d.AbsenceThresholdMinutes, d.MealMinutes));
-        var updated = policy.Update(command.Name, days);
+        var updated = policy.Update(command.Name, days, command.Overtime?.ToRules());
         if (updated.IsFailure)
         {
             return updated.Error!;

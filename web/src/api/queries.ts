@@ -44,6 +44,8 @@ import type {
   PolicyDay,
   RegisterAccessInput,
   TenantRole,
+  OvertimeRules,
+  SubscriptionInfo,
   TenantRow,
   TodayAccess,
   UpdateEmployeeInput,
@@ -406,7 +408,7 @@ export function usePolicies(enabled = true) {
 export function useCreatePolicy() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: (input: { name: string; days: PolicyDay[] }) => api<Policy>('/api/policies', { method: 'POST', body: input }),
+    mutationFn: (input: { name: string; days: PolicyDay[]; overtime?: OvertimeRules }) => api<Policy>('/api/policies', { method: 'POST', body: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.policies }),
   })
 }
@@ -414,7 +416,7 @@ export function useCreatePolicy() {
 export function useUpdatePolicy() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: { name: string; days: PolicyDay[] } }) =>
+    mutationFn: ({ id, input }: { id: string; input: { name: string; days: PolicyDay[]; overtime?: OvertimeRules } }) =>
       api<Policy>(`/api/policies/${id}`, { method: 'PUT', body: input }),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.policies }),
   })
@@ -717,6 +719,24 @@ export const useSetPlan = () =>
   usePlatformMutation(({ id, employeeLimit }: { id: string; employeeLimit: number | null }) =>
     api<TenantRow>(`/api/platform/tenants/${id}/plan`, { method: 'PUT', body: { employeeLimit } }),
   )
+
+export const useSetSubscription = () =>
+  usePlatformMutation(({ id, months, endsOn, notes }: { id: string; months?: number; endsOn?: string | null; notes?: string | null }) =>
+    api<TenantRow>(`/api/platform/tenants/${id}/subscription`, {
+      method: 'PUT',
+      body: { months: months ?? null, endsOn: endsOn ?? null, notes: notes ?? null },
+    }),
+  )
+
+/** Vigencia de la suscripción de la empresa del usuario; se revisa cada 10 minutos. */
+export function useSubscriptionInfo(enabled: boolean) {
+  return useQuery({
+    queryKey: ['subscription'],
+    queryFn: () => api<SubscriptionInfo>('/api/subscription'),
+    enabled,
+    staleTime: 10 * 60_000,
+  })
+}
 
 export function useAnnouncements() {
   return useQuery({ queryKey: [...keys.platform, 'announcements'], queryFn: () => api<Announcement[]>('/api/platform/announcements') })

@@ -625,6 +625,24 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<int>("OvertimeRoundingMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("overtime_rounding_minutes");
+
+                    b.Property<int>("OvertimeThresholdMinutes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("overtime_threshold_minutes");
+
+                    b.Property<bool>("RequireOvertimeAuthorization")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("require_overtime_authorization");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid")
                         .HasColumnName("tenant_id");
@@ -1515,6 +1533,10 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                     b.Property<bool>("SendWeeklySummary")
                         .HasColumnType("boolean")
                         .HasColumnName("send_weekly_summary");
+
+                    b.Property<DateOnly?>("SubscriptionEndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("subscription_ends_on");
 
                     b.Property<DateTimeOffset?>("SuspendedAtUtc")
                         .HasColumnType("timestamp with time zone")

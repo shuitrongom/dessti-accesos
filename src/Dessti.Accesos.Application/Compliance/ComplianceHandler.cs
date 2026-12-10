@@ -130,7 +130,7 @@ public sealed class ComplianceHandler(
                     .Where(a => a.EmployeeId == person.Id && a.Covers(date))
                     .Sum(a => a.Minutes ?? 0);
 
-                inputs.Add(new ComplianceDayInput(date, worked, scheduled, isWorkday, authorized));
+                inputs.Add(new ComplianceDayInput(date, worked, scheduled, isWorkday, authorized, await schedules.OvertimeRulesAsync(schedule, ct)));
                 detail.Add(new ComplianceDayDto(date, worked, scheduled, isWorkday, isHoliday, isWorkday ? Math.Max(0, worked - scheduled) : 0, day?.Status));
             }
 

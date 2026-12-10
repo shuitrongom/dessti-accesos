@@ -1,3 +1,4 @@
+using Dessti.Accesos.Application.Branding;
 using Dessti.Accesos.Application.Platform;
 using FluentValidation;
 
@@ -96,6 +97,14 @@ internal static class PlatformEndpoints
             CancellationToken ct) =>
             await validator.CheckAsync(command, ct) ?? (await platform.SetPlanAsync(id, command, ct)).ToHttp());
 
+        group.MapPut("/tenants/{id:guid}/subscription", async (
+            Guid id,
+            SetSubscriptionCommand command,
+            IValidator<SetSubscriptionCommand> validator,
+            IPlatformService platform,
+            CancellationToken ct) =>
+            await validator.CheckAsync(command, ct) ?? (await platform.SetSubscriptionAsync(id, command, ct)).ToHttp());
+
         group.MapGet("/announcements", async (IPlatformService platform, CancellationToken ct) =>
             (await platform.ListAnnouncementsAsync(ct)).ToHttp());
 
@@ -114,6 +123,11 @@ internal static class PlatformEndpoints
 
         // Anuncios vigentes para cualquier usuario de empresa (no requiere ser super administrador).
         app.MapGet("/api/announcements", async (IAnnouncementFeed feed, CancellationToken ct) => Results.Ok(await feed.ListActiveAsync(ct)))
+            .WithTags("Plataforma")
+            .RequireAuthorization();
+
+        // Vigencia de la suscripción de la empresa del usuario (el super administrador no tiene empresa).
+        app.MapGet("/api/subscription", async (BrandingHandlers handler, CancellationToken ct) => (await handler.GetSubscriptionAsync(ct)).ToHttp())
             .WithTags("Plataforma")
             .RequireAuthorization();
 

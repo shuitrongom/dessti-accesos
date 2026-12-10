@@ -637,6 +637,43 @@ internal sealed class PlatformService(
         static string Limit(int? value) => value is { } v ? v.ToString(CultureInfo.InvariantCulture) : "sin límite";
     }
 
+    public async Task<Result<TenantRowDto>> SetSubscriptionAsync(Guid tenantId, SetSubscriptionCommand command, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var tenant = await FindAsync(tenantId, ct);
+        if (tenant is null)
+        {
+            return TenantNotFound;
+        }
+
+        var now = clock.GetUtcNow();
+        var today = tenant.LocalToday(now);
+        var before = tenant.SubscriptionEndsOn;
+        var result = command.Months is { } months
+            ? tenant.ExtendSubscription(months, today)
+            : tenant.SetSubscription(command.EndsOn, today);
+        if (result.IsFailure)
+        {
+            return result.Error!;
+        }
+
+        await db.AllowCrossTenantWritesAsync(ct);
+        var notes = string.IsNullOrWhiteSpace(command.Notes) ? string.Empty : $" · {command.Notes.Trim()}";
+        db.AuditEntries.Add(Audit(
+            tenant.Id,
+            "SubscriptionChanged",
+            $"Vigencia: {Date(before)} → {Date(tenant.SubscriptionEndsOn)}{(command.Months is { } m ? $" (renovación de {m} {(m == 1 ? "mes" : "meses")})" : string.Empty)}{notes}",
+            now));
+        await db.SaveChangesAsync(ct);
+        return await RowAsync(tenant, ct);
+
+        static string Date(DateOnly? value) => value is { } v ? v.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "sin vencimiento";
+    }
+
     /* ───────────── Anuncios ───────────── */
 
     public async Task<Result<IReadOnlyList<AnnouncementDto>>> ListAnnouncementsAsync(CancellationToken ct)
@@ -909,7 +946,10 @@ internal sealed class PlatformService(
         t.CreatedAtUtc,
         t.SuspendedAtUtc,
         t.EmployeeLimit,
-        balance);
+        balance,
+        t.SubscriptionEndsOn,
+        t.SubscriptionStateOn(t.LocalToday(clock.GetUtcNow())),
+        t.SubscriptionDaysLeft(t.LocalToday(clock.GetUtcNow())));
 
     private async Task<Dictionary<Guid, int>> ActiveEmployeesByTenantAsync(CancellationToken ct) =>
         await db.Employees.IgnoreQueryFilters().AsNoTracking()

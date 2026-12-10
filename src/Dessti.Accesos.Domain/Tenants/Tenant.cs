@@ -74,6 +74,72 @@ public sealed class Tenant : Entity
                 : $"Tu plan permite {limit} empleados activos: solo puedes sumar {available} más. Pide a Dess-Ti ampliar tu plan.");
     }
 
+    /// <summary>Días de tolerancia después del vencimiento, para dar tiempo a validar el pago.</summary>
+    public const int SubscriptionGraceDays = 3;
+
+    /// <summary>Último día en que la suscripción está vigente; null = sin vencimiento.</summary>
+    public DateOnly? SubscriptionEndsOn { get; private set; }
+
+    public SubscriptionState SubscriptionStateOn(DateOnly today)
+    {
+        if (SubscriptionEndsOn is not { } ends)
+        {
+            return SubscriptionState.Unlimited;
+        }
+
+        if (today <= ends)
+        {
+            return SubscriptionState.Active;
+        }
+
+        return today <= ends.AddDays(SubscriptionGraceDays) ? SubscriptionState.Grace : SubscriptionState.Expired;
+    }
+
+    /// <summary>Fecha de hoy en la zona horaria de la empresa (la vigencia se cuenta por días locales).</summary>
+    public DateOnly LocalToday(DateTimeOffset nowUtc)
+    {
+        try
+        {
+            return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId)).DateTime);
+        }
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        {
+            return DateOnly.FromDateTime(nowUtc.UtcDateTime);
+        }
+    }
+
+    /// <summary>Días que faltan para el vencimiento (negativo si ya venció); null si no tiene vencimiento.</summary>
+    public int? SubscriptionDaysLeft(DateOnly today) =>
+        SubscriptionEndsOn is { } ends ? ends.DayNumber - today.DayNumber : null;
+
+    /// <summary>Fija la fecha de vencimiento (null quita el vencimiento).</summary>
+    public Result SetSubscription(DateOnly? endsOn, DateOnly today)
+    {
+        if (endsOn is { } date && (date < today.AddYears(-1) || date > today.AddYears(10)))
+        {
+            return new Error("tenant.subscription_date_invalid", "La fecha de vencimiento debe estar entre hace un año y diez años en el futuro.");
+        }
+
+        SubscriptionEndsOn = endsOn;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Renueva la suscripción por <paramref name="months"/> meses. Si aún está vigente suma a la fecha de vencimiento
+    /// (no se pierden días pagados); si ya venció, cuenta desde hoy.
+    /// </summary>
+    public Result ExtendSubscription(int months, DateOnly today)
+    {
+        if (months is < 1 or > 60)
+        {
+            return new Error("tenant.subscription_months_invalid", "La renovación debe ser de 1 a 60 meses.");
+        }
+
+        var from = SubscriptionEndsOn is { } ends && ends >= today ? ends : today.AddDays(-1);
+        SubscriptionEndsOn = from.AddMonths(months);
+        return Result.Success();
+    }
+
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset? SuspendedAtUtc { get; private set; }

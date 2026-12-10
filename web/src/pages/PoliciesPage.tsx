@@ -1,11 +1,11 @@
 import clsx from 'clsx'
-import { Copy, Moon, Pencil, Plus, Utensils } from 'lucide-react'
+import { Copy, Hourglass, Moon, Pencil, Plus, Utensils } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { useCreatePolicy, usePolicies, useUpdatePolicy } from '../api/queries'
 import type { Policy, PolicyDay } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
-import { Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, Skeleton, useToast } from '../components/ui'
+import { Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, SelectField, Skeleton, useToast } from '../components/ui'
 import { shortTime, toApiTime, weekdayLabel, weekdays } from '../lib/format'
 
 interface DayDraft {
@@ -168,6 +168,15 @@ export function PoliciesPage() {
                 ))}
               </tbody>
             </table>
+            {policy.overtime && (
+              <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <Hourglass className="size-3.5 text-accent-600" aria-hidden="true" />
+                <span className="font-medium text-slate-700">Horas extra:</span>
+                <span>{policy.overtime.requireAuthorization ? 'requieren autorización' : 'se cuentan todas'}</span>
+                {policy.overtime.thresholdMinutes > 0 && <span>· mínimo {policy.overtime.thresholdMinutes} min</span>}
+                {policy.overtime.roundingMinutes > 0 && <span>· bloques de {policy.overtime.roundingMinutes} min</span>}
+              </p>
+            )}
           </Card>
         ))}
       </div>
@@ -208,6 +217,10 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
   const [name, setName] = useState(policy?.name ?? '')
   const [days, setDays] = useState<DayDraft[]>(() => (policy ? draftsOf(policy) : defaultDays()))
   const [error, setError] = useState<string | null>(null)
+  const [requireAuth, setRequireAuth] = useState(policy?.overtime?.requireAuthorization ?? false)
+  const [threshold, setThreshold] = useState(String(policy?.overtime?.thresholdMinutes ?? 0))
+  const [rounding, setRounding] = useState(String(policy?.overtime?.roundingMinutes ?? 0))
+  const thresholdValid = Number.isInteger(Number(threshold)) && Number(threshold) >= 0 && Number(threshold) <= 120
 
   const update = (index: number, patch: Partial<DayDraft>) =>
     setDays((current) => current.map((day, i) => (i === index ? { ...day, ...patch } : day)))
@@ -249,7 +262,11 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
       mealMinutes: d.isWorkday ? Number(d.meal) : 0,
     }))
     try {
-      const input = { name: name.trim(), days: payload }
+      const input = {
+        name: name.trim(),
+        days: payload,
+        overtime: { requireAuthorization: requireAuth, thresholdMinutes: Number(threshold), roundingMinutes: Number(rounding) },
+      }
       if (policy) {
         await edit.mutateAsync({ id: policy.id, input })
         toast('success', 'Política actualizada. Los cambios aplican a los días que aún no se cierran.')
@@ -396,6 +413,55 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
         })}
       </ul>
 
+      <section className="rounded-2xl border border-slate-200 bg-white p-4" aria-labelledby="horas-extra">
+        <h3 id="horas-extra" className="flex items-center gap-2 text-sm font-semibold text-brand-900">
+          <Hourglass className="size-4 text-accent-600" aria-hidden="true" />
+          Horas extra
+        </h3>
+        <p className="mt-1 text-xs text-slate-500">
+          Estas reglas se suman a los topes de la Ley Federal del Trabajo (4 h por día, 4 días y el máximo semanal del año); nunca los relajan. Doble y triple se
+          calculan como siempre.
+        </p>
+
+        <label
+          className={clsx(
+            'mt-3 flex cursor-pointer items-start gap-3 rounded-xl px-3 py-2 ring-1 transition-colors',
+            requireAuth ? 'bg-amber-50 ring-amber-200' : 'bg-white ring-slate-200 hover:bg-slate-50',
+          )}
+        >
+          <input type="checkbox" checked={requireAuth} onChange={(e) => setRequireAuth(e.target.checked)} className="mt-0.5 size-5 accent-accent-600" />
+          <span>
+            <span className="block text-sm font-semibold text-brand-900">Exigir autorización previa</span>
+            <span className="block text-xs text-slate-500">
+              Solo cuenta como tiempo extra pagable lo que tenga una incidencia de “Autorización de tiempo extra” aprobada. El resto se reporta como “extra no
+              autorizado” y no entra en la prenómina.
+            </span>
+          </span>
+        </label>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <Field
+            label="Mínimo para contar (minutos)"
+            type="number"
+            min={0}
+            max={120}
+            inputMode="numeric"
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+            hint="Si el excedente del día es menor, no cuenta como extra."
+          />
+          <SelectField label="Redondeo hacia abajo" value={rounding} onChange={(e) => setRounding(e.target.value)}>
+            <option value="0">Sin redondeo</option>
+            <option value="5">Bloques de 5 min</option>
+            <option value="10">Bloques de 10 min</option>
+            <option value="15">Bloques de 15 min</option>
+            <option value="30">Bloques de 30 min</option>
+            <option value="60">Bloques de 1 hora</option>
+          </SelectField>
+        </div>
+        {!thresholdValid && <p className="mt-2 text-xs text-red-700">El mínimo debe ser un número entre 0 y 120.</p>}
+      </section>
+
       {error && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {error}
@@ -407,7 +473,7 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
         <Button variant="secondary" onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit" loading={saving} disabled={!name.trim() || hasProblem || !anyWorkday}>
+        <Button type="submit" loading={saving} disabled={!name.trim() || hasProblem || !anyWorkday || !thresholdValid}>
           {policy ? 'Guardar cambios' : 'Guardar política'}
         </Button>
       </div>

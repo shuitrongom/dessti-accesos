@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { Ban, Gauge, Infinity as InfinityIcon, Plus, Receipt } from 'lucide-react'
+import { Ban, CalendarClock, Gauge, Infinity as InfinityIcon, Plus, Receipt } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
-import { useRecordPayment, useSetPlan, useTenantStatement, useVoidPayment } from '../api/queries'
-import type { Payment, PaymentMethod, TenantRow } from '../api/types'
+import { useRecordPayment, useSetPlan, useSetSubscription, useTenantStatement, useVoidPayment } from '../api/queries'
+import type { Payment, PaymentMethod, SubscriptionState, TenantRow } from '../api/types'
 import { billingCycleLabels, formatDate, formatMoney, toIsoDate } from '../lib/format'
 import { paymentMethodLabels } from '../lib/platform'
 import { Button, Field, Modal, MoneyField, SelectField, Skeleton, useToast } from './ui'
@@ -266,6 +266,166 @@ function VoidPaymentDialog({ payment, currency, onClose }: { payment: Payment | 
         </form>
       )}
     </Modal>
+  )
+}
+
+/* ───────────── Suscripción (vigencia) ───────────── */
+
+const subscriptionLook: Record<SubscriptionState, { label: string; chip: string }> = {
+  Unlimited: { label: 'Sin vencimiento', chip: 'bg-slate-100 text-slate-600' },
+  Active: { label: 'Vigente', chip: 'bg-emerald-100 text-emerald-700' },
+  Grace: { label: 'Vencida · en tolerancia', chip: 'bg-amber-100 text-amber-800' },
+  Expired: { label: 'Vencida · bloqueada', chip: 'bg-red-100 text-red-700' },
+}
+
+/** Etiqueta con la situación de la suscripción y los días que faltan. */
+export function SubscriptionChip({ tenant }: { tenant: TenantRow }) {
+  const look = subscriptionLook[tenant.subscriptionState]
+  const days = tenant.subscriptionDaysLeft
+  const detail =
+    tenant.subscriptionEndsOn === null
+      ? ''
+      : tenant.subscriptionState === 'Active'
+        ? ` · vence ${formatDate(tenant.subscriptionEndsOn, { day: 'numeric', month: 'short', year: 'numeric' })}${days !== null && days <= 7 ? ` (${days === 0 ? 'hoy' : `en ${days} d`})` : ''}`
+        : ` · desde ${formatDate(tenant.subscriptionEndsOn, { day: 'numeric', month: 'short' })}`
+  return (
+    <span className={clsx('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold', look.chip)}>
+      <CalendarClock className="size-3" aria-hidden="true" />
+      {look.label}
+      {detail}
+    </span>
+  )
+}
+
+const renewals = [
+  { months: 1, label: '1 mes', hint: 'Mensual' },
+  { months: 3, label: '3 meses', hint: 'Trimestral' },
+  { months: 6, label: '6 meses', hint: 'Semestral' },
+  { months: 12, label: '12 meses', hint: 'Anual' },
+]
+
+export function SubscriptionModal({ tenant, onClose }: { tenant: TenantRow | null; onClose: () => void }) {
+  return (
+    <Modal open={tenant !== null} title={tenant ? `Suscripción de ${tenant.name}` : 'Suscripción'} onClose={onClose}>
+      {tenant && <SubscriptionForm key={tenant.id} tenant={tenant} onClose={onClose} />}
+    </Modal>
+  )
+}
+
+function SubscriptionForm({ tenant, onClose }: { tenant: TenantRow; onClose: () => void }) {
+  const setSubscription = useSetSubscription()
+  const toast = useToast()
+  const [mode, setMode] = useState<'renew' | 'date' | 'none'>('renew')
+  const [months, setMonths] = useState(1)
+  const [endsOn, setEndsOn] = useState(tenant.subscriptionEndsOn ?? toIsoDate(new Date()))
+  const [notes, setNotes] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  // Vista previa de la nueva fecha para renovar (suma a la vigencia si sigue vigente; si no, cuenta desde hoy).
+  const preview = (() => {
+    const today = new Date()
+    today.setHours(12, 0, 0, 0)
+    const base = tenant.subscriptionEndsOn && new Date(`${tenant.subscriptionEndsOn}T12:00:00`) >= today ? new Date(`${tenant.subscriptionEndsOn}T12:00:00`) : new Date(today.getTime() - 86_400_000)
+    const next = new Date(base)
+    next.setMonth(next.getMonth() + months)
+    return toIsoDate(next)
+  })()
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    try {
+      await setSubscription.mutateAsync({
+        id: tenant.id,
+        months: mode === 'renew' ? months : undefined,
+        endsOn: mode === 'date' ? endsOn : null,
+        notes: notes.trim() || null,
+      })
+      toast('success', mode === 'none' ? `${tenant.name} ya no tiene vencimiento.` : `Suscripción de ${tenant.name} actualizada. Ya puede entrar.`)
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo actualizar la suscripción.')
+    }
+  }
+
+  return (
+    <form onSubmit={(event) => void submit(event)} className="space-y-5" noValidate>
+      <p className="text-sm text-slate-600">
+        Estado actual: <SubscriptionChip tenant={tenant} />
+      </p>
+
+      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Qué hacer con la suscripción">
+        {[
+          { value: 'renew' as const, label: 'Renovar', hint: 'Suma meses' },
+          { value: 'date' as const, label: 'Fecha exacta', hint: 'Elegir el día' },
+          { value: 'none' as const, label: 'Sin vencimiento', hint: 'Quitar límite' },
+        ].map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={mode === option.value}
+            onClick={() => setMode(option.value)}
+            className={clsx(
+              'rounded-xl p-3 text-left ring-1 transition-all',
+              mode === option.value ? 'bg-accent-50 ring-2 ring-accent-500' : 'bg-white ring-slate-200 hover:ring-slate-300',
+            )}
+          >
+            <span className="block text-sm font-semibold text-slate-800">{option.label}</span>
+            <span className="text-xs text-slate-500">{option.hint}</span>
+          </button>
+        ))}
+      </div>
+
+      {mode === 'renew' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {renewals.map((r) => (
+              <button
+                key={r.months}
+                type="button"
+                onClick={() => setMonths(r.months)}
+                className={clsx(
+                  'rounded-xl px-3 py-2 text-center text-sm font-semibold ring-1 transition-colors',
+                  months === r.months ? 'bg-brand-900 text-white ring-brand-900' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50',
+                )}
+              >
+                {r.label}
+                <span className={clsx('block text-[11px] font-normal', months === r.months ? 'text-white/70' : 'text-slate-500')}>{r.hint}</span>
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-slate-600">
+            Vigente hasta el <strong className="text-slate-900">{formatDate(preview, { day: 'numeric', month: 'long', year: 'numeric' })}</strong>.
+          </p>
+        </div>
+      )}
+
+      {mode === 'date' && <Field label="Vigente hasta (inclusive)" type="date" required value={endsOn} onChange={(e) => setEndsOn(e.target.value)} />}
+
+      {mode === 'none' && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">La empresa podrá usar el sistema sin fecha de vencimiento hasta que le pongas una.</p>}
+
+      <Field label="Nota (opcional)" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Ej. Pago por transferencia, folio 1234" />
+
+      <p className="text-xs text-slate-500">
+        Al vencer hay {3} días de tolerancia; después, nadie de la empresa puede iniciar sesión hasta que renueves aquí. Los datos se conservan. El cambio queda
+        en la bitácora de la plataforma.
+      </p>
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button type="submit" loading={setSubscription.isPending} disabled={mode === 'date' && !endsOn}>
+          {mode === 'renew' ? 'Renovar y activar' : 'Guardar'}
+        </Button>
+      </div>
+    </form>
   )
 }
 

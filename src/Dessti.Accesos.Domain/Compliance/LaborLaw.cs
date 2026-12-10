@@ -39,12 +39,14 @@ public static class LaborLaw
 /// <param name="ScheduledMinutes">Minutos programados por la política (0 en descanso, festivo o sin política).</param>
 /// <param name="IsWorkday">Día laboral según la política y no festivo.</param>
 /// <param name="AuthorizedOvertimeMinutes">Minutos de tiempo extra autorizados por incidencia aprobada.</param>
+/// <param name="Overtime">Reglas de tiempo extra de la política del día; null = las de siempre (todo el excedente cuenta).</param>
 public sealed record ComplianceDayInput(
     DateOnly Date,
     int WorkedMinutes,
     int ScheduledMinutes,
     bool IsWorkday,
-    int AuthorizedOvertimeMinutes = 0);
+    int AuthorizedOvertimeMinutes = 0,
+    Attendance.OvertimeRules? Overtime = null);
 
 public enum ComplianceLevel
 {
@@ -107,6 +109,7 @@ public static class OvertimeCalculator
         var restDay = 0;
         var authorizedUsed = 0;
         var overtimeTotal = 0;
+        var unauthorizedSkipped = 0;
 
         foreach (var day in ordered)
         {
@@ -126,7 +129,16 @@ public static class OvertimeCalculator
             }
 
             ordinary += Math.Min(day.WorkedMinutes, day.ScheduledMinutes);
-            var extra = Math.Max(0, day.WorkedMinutes - day.ScheduledMinutes);
+            var rules = day.Overtime ?? Attendance.OvertimeRules.Default;
+
+            // Mínimo y redondeo de la política; si exige autorización, solo lo autorizado es pagable.
+            var extra = rules.Apply(Math.Max(0, day.WorkedMinutes - day.ScheduledMinutes));
+            if (rules.RequireAuthorization)
+            {
+                unauthorizedSkipped += Math.Max(0, extra - day.AuthorizedOvertimeMinutes);
+                extra = Math.Min(extra, day.AuthorizedOvertimeMinutes);
+            }
+
             if (extra == 0)
             {
                 continue;
@@ -204,7 +216,7 @@ public static class OvertimeCalculator
                 ComplianceLevel.Warning));
         }
 
-        if (isMinor && overtimeTotal > 0)
+        if (isMinor && overtimeTotal + unauthorizedSkipped > 0)
         {
             findings.Add(new ComplianceFinding(
                 "minor.overtime",
@@ -233,7 +245,7 @@ public static class OvertimeCalculator
             triple,
             restDay,
             authorizedUsed,
-            Math.Max(0, overtimeTotal - authorizedUsed),
+            Math.Max(0, overtimeTotal - authorizedUsed) + unauthorizedSkipped,
             legal,
             cap,
             daysWithOvertime,

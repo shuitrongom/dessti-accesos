@@ -26,7 +26,9 @@ const OVAL_H = OVAL_W * 1.25
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 /** Cuadros consecutivos bien colocados antes de pedir el parpadeo. */
-const ALIGN_FRAMES = 3
+const ALIGN_FRAMES = 2
+/** Si tras este tiempo no se logra, se ofrece la foto manual sin esperar a que falle el escaneo. */
+const OFFER_MANUAL_MS = 12_000
 /** Tiempo máximo del escaneo completo. */
 const SCAN_TIMEOUT_MS = 40_000
 const BLINK_WINDOW_MS = 12_000
@@ -77,7 +79,7 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
     const photo = await camera.current?.takePictureAsync({ quality: 0.3, exif: false, shutterSound: false })
     if (!photo) throw new Error('sin foto')
     const context = ImageManipulator.manipulate(photo.uri)
-    context.resize({ width: 480 })
+    context.resize({ width: 640 })
     const small = await (await context.renderAsync()).saveAsync({ compress: 0.6, format: SaveFormat.JPEG })
     return { uri: small.uri, width: small.width, height: small.height }
   }
@@ -93,6 +95,8 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
   }
 
   const [failures, setFailures] = useState(0)
+  const [slow, setSlow] = useState(false)
+  const lastSeenFaces = useRef(0)
 
   const fail = useCallback((text: string) => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
@@ -138,6 +142,7 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
     setStep('align')
     setProgress(0)
     setProblem(false)
+    setSlow(false)
     setHint('Coloca tu rostro dentro del óvalo')
 
     const startedAt = Date.now()
@@ -165,7 +170,14 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
     }
 
     while (active()) {
-      if (Date.now() - startedAt > SCAN_TIMEOUT_MS) return fail('No pudimos completar la verificación. Busca mejor luz e inténtalo de nuevo.')
+      if (Date.now() - startedAt > OFFER_MANUAL_MS) setSlow(true)
+      if (Date.now() - startedAt > SCAN_TIMEOUT_MS) {
+        return fail(
+          lastSeenFaces.current === 0
+            ? 'No detectamos tu rostro. Ponte de frente a la luz y quítate lentes oscuros o cubrebocas. También puedes tomar la foto manualmente.'
+            : 'No logramos completar la verificación. Mantén tu rostro dentro del óvalo, de frente. También puedes tomar la foto manualmente.',
+        )
+      }
 
       let reading: Awaited<ReturnType<typeof analyzeFace>>
       try {
@@ -193,6 +205,7 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
       }
 
       const r = reading.reading
+      lastSeenFaces.current = r.faces
 
       if (stage === 'align') {
         const issue = frontProblem(r, true)
@@ -234,10 +247,10 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
         setHint('Mira de frente a la cámara')
         continue
       }
-      if (r.eyesOpen !== null && r.eyesOpen < 0.35) {
+      if (r.eyesOpen !== null && r.eyesOpen < 0.5) {
         closedSeen = true
         setProgress(0.85)
-      } else if (closedSeen && r.eyesOpen !== null && r.eyesOpen > 0.6) {
+      } else if (closedSeen && r.eyesOpen !== null && r.eyesOpen > 0.55) {
         setHint('No te muevas…')
         try {
           if (await done(true)) return
@@ -253,6 +266,14 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
         continue
       }
       if (Date.now() > blinkUntil) {
+        // El parpadeo es muy breve y algunos equipos no lo alcanzan a captar: en lugar de dejar a la persona
+        // atorada, se toma la foto y la prueba de vida queda como "no realizada" para que el responsable la revise.
+        setHint('No te muevas…')
+        try {
+          if (await done(null)) return
+        } catch {
+          return fail('No se pudo tomar la selfie. Inténtalo de nuevo.')
+        }
         stage = 'align'
         aligned = 0
         setStep('align')
@@ -367,7 +388,7 @@ export function FaceCapture({ title, subtitle, onCaptured, onCancel }: { title: 
         ) : null}
 
         {phase === 'failed' ? <PrimaryButton label="Intentar de nuevo" icon="refresh" onPress={() => void scan()} /> : null}
-        {phase === 'failed' && failures >= 2 ? (
+        {(phase === 'failed' && failures >= 1) || (phase === 'scanning' && slow) ? (
           <PrimaryButton label="Tomar la foto manualmente" variant="ghost" onPress={() => void manual()} />
         ) : null}
         {phase !== 'success' ? <Text style={styles.privacy}>Tu rostro se analiza en el teléfono. Solo se guarda la selfie de frente.</Text> : null}
