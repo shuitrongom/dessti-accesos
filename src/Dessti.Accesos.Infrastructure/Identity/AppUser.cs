@@ -9,6 +9,12 @@ public sealed class AppUser : IdentityUser<Guid>
     public Guid? EmployeeId { get; set; }
     public bool IsActive { get; set; } = true;
 
+    /// <summary>
+    /// Solo para administradores de grupo: empresa del grupo en la que está trabajando. Null = vista del grupo.
+    /// Se valida en cada emisión de token (debe pertenecer a su grupo).
+    /// </summary>
+    public Guid? ActiveTenantId { get; set; }
+
     /// <summary>La contraseña actual es temporal: debe cambiarla antes de usar el sistema.</summary>
     public bool MustChangePassword { get; set; }
 

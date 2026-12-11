@@ -450,11 +450,17 @@ internal sealed class FakeAuth : IAuthService
     public List<(Guid EmployeeId, string Password)> TemporaryPasswords { get; } = [];
     public List<Guid> Unlocked { get; } = [];
 
+    public Task<Dessti.Accesos.Domain.Common.Result<TokenPair>> SwitchCompanyAsync(Guid userId, Guid? tenantId, string? ipAddress, CancellationToken ct) =>
+        throw new NotSupportedException();
+
     public Task<Dessti.Accesos.Domain.Common.Result> UnlockEmployeeAsync(Guid employeeId, CancellationToken ct)
     {
         Unlocked.Add(employeeId);
         return Task.FromResult(Dessti.Accesos.Domain.Common.Result.Success());
     }
+
+    public Task<Dessti.Accesos.Domain.Common.Result> SetTemporaryPasswordForUserAsync(Guid userId, string temporaryPassword, CancellationToken ct) =>
+        Task.FromResult(Dessti.Accesos.Domain.Common.Result.Success());
 
     public Task<IReadOnlyDictionary<Guid, EmployeeAccount>> GetEmployeeAccountsAsync(IReadOnlyCollection<Guid> employeeIds, CancellationToken ct)
     {

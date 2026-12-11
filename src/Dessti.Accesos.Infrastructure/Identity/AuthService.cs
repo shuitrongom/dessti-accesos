@@ -32,6 +32,9 @@ public static class AppClaims
     public const string TenantId = "tenant_id";
     public const string EmployeeId = "employee_id";
 
+    /// <summary>Grupo que administra el usuario (solo administradores de grupo).</summary>
+    public const string GroupId = "group_id";
+
     /// <summary>Presente mientras la contraseña sea temporal; bloquea el resto de la API hasta que se cambie.</summary>
     public const string PasswordChangeRequired = "pwd_change";
 }
@@ -679,6 +682,26 @@ internal sealed class AuthService(
             return Error.NotFound("auth.account_not_found", "El empleado aún no tiene cuenta de acceso.");
         }
 
+        return await ApplyTemporaryPasswordAsync(user, temporaryPassword, ct);
+    }
+
+    /// <summary>
+    /// Contraseña temporal para una cuenta concreta (la usa el super administrador con los administradores de las
+    /// empresas, que pueden no tener ficha de empleado). Quien llama ya verificó el permiso y la empresa.
+    /// </summary>
+    public async Task<Result> SetTemporaryPasswordForUserAsync(Guid userId, string temporaryPassword, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Error.NotFound("auth.account_not_found", "La cuenta no existe.");
+        }
+
+        return await ApplyTemporaryPasswordAsync(user, temporaryPassword, ct);
+    }
+
+    private async Task<Result> ApplyTemporaryPasswordAsync(AppUser user, string temporaryPassword, CancellationToken ct)
+    {
         var reset = await ReplacePasswordAsync(user, temporaryPassword);
         if (!reset.Succeeded)
         {
@@ -751,14 +774,88 @@ internal sealed class AuthService(
             return null;
         }
 
-        var tenant = await db.WithTenantScopeAsync(tenantId, () => db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct), ct);
+        var tenant = await LoadTenantAsync(tenantId, ct);
         if (tenant is null || !tenant.IsActive)
         {
             return TenantSuspended;
         }
 
         var now = clock.GetUtcNow();
-        return tenant.SubscriptionStateOn(tenant.LocalToday(now)) == SubscriptionState.Expired ? SubscriptionExpired : null;
+        if (tenant.SubscriptionStateOn(tenant.LocalToday(now)) == SubscriptionState.Expired)
+        {
+            return SubscriptionExpired;
+        }
+
+        // Empresa de un grupo: la suspensión y la suscripción del grupo (que es quien paga) también aplican.
+        if (tenant.ParentTenantId is { } parentId)
+        {
+            var group = await LoadTenantAsync(parentId, ct);
+            if (group is null || !group.IsActive)
+            {
+                return TenantSuspended;
+            }
+
+            if (group.SubscriptionStateOn(group.LocalToday(now)) == SubscriptionState.Expired)
+            {
+                return SubscriptionExpired;
+            }
+        }
+
+        return null;
+    }
+
+    private Task<Tenant?> LoadTenantAsync(Guid tenantId, CancellationToken ct) =>
+        db.WithTenantScopeAsync(tenantId, () => db.Tenants.AsNoTracking().FirstOrDefaultAsync(t => t.Id == tenantId, ct), ct);
+
+    /// <summary>
+    /// Empresa con la que se emite el token. Para un administrador de grupo es la empresa elegida, si sigue
+    /// perteneciendo a su grupo y está activa; si no, la vista del grupo. Para los demás, su propia empresa.
+    /// </summary>
+    private async Task<Guid?> EffectiveTenantAsync(AppUser user, IList<string> userRoles, CancellationToken ct)
+    {
+        if (user.TenantId is not { } own || user.ActiveTenantId is not { } active || active == own || !userRoles.Contains(Roles.GroupAdmin))
+        {
+            return user.TenantId;
+        }
+
+        var company = await LoadTenantAsync(active, ct);
+        return company is { IsActive: true } && company.ParentTenantId == own ? active : own;
+    }
+
+    public async Task<Result<TokenPair>> SwitchCompanyAsync(Guid userId, Guid? tenantId, string? ipAddress, CancellationToken ct)
+    {
+        if (await users.FindByIdAsync(userId.ToString()) is not { IsActive: true } user || user.TenantId is not { } groupId)
+        {
+            return InvalidCredentials;
+        }
+
+        if (!await users.IsInRoleAsync(user, Roles.GroupAdmin))
+        {
+            return Error.Forbidden("group.not_admin", "Tu cuenta no administra un grupo de empresas.");
+        }
+
+        if (tenantId is { } target && target != groupId)
+        {
+            var company = await LoadTenantAsync(target, ct);
+            if (company is null || company.ParentTenantId != groupId)
+            {
+                return Error.NotFound("group.company_not_found", "La empresa no pertenece a tu grupo.");
+            }
+
+            if (!company.IsActive)
+            {
+                return Error.Conflict("group.company_suspended", "La empresa está suspendida. Reactívala desde el panel del grupo.");
+            }
+
+            user.ActiveTenantId = target;
+        }
+        else
+        {
+            user.ActiveTenantId = null;
+        }
+
+        await users.UpdateAsync(user);
+        return await IssueAsync(user, ipAddress, ct);
     }
 
     private async Task<Result<TokenPair>> IssueAsync(AppUser user, string? ipAddress, CancellationToken ct)
@@ -772,9 +869,14 @@ internal sealed class AuthService(
             new(JwtRegisteredClaimNames.Email, user.Email ?? string.Empty),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString()),
         };
-        if (user.TenantId is { } tenantId)
+        if (await EffectiveTenantAsync(user, userRoles, ct) is { } tenantId)
         {
             claims.Add(new Claim(AppClaims.TenantId, tenantId.ToString()));
+        }
+
+        if (userRoles.Contains(Roles.GroupAdmin) && user.TenantId is { } groupId)
+        {
+            claims.Add(new Claim(AppClaims.GroupId, groupId.ToString()));
         }
 
         if (user.EmployeeId is { } employeeId)

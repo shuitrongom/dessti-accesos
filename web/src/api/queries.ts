@@ -38,12 +38,15 @@ import type {
   PlatformAuditEntry,
   RecordPaymentInput,
   TenantStatement,
+  TenantAdmin,
   PlatformOverview,
   Policy,
   SystemHealth,
   PolicyDay,
   RegisterAccessInput,
   TenantRole,
+  GroupCompany,
+  GroupOverview,
   OvertimeRules,
   SubscriptionInfo,
   TenantRow,
@@ -715,9 +718,68 @@ export const useVoidPayment = () =>
     api<TenantStatement>(`/api/platform/payments/${paymentId}/void`, { method: 'POST', body: { reason } }),
   )
 
+export const useRecordCharge = () =>
+  usePlatformMutation(({ id, input }: { id: string; input: { concept: string; amount: number; chargedOn: string } }) =>
+    api<TenantStatement>(`/api/platform/tenants/${id}/charges`, { method: 'POST', body: input }),
+  )
+
+export const useVoidCharge = () =>
+  usePlatformMutation(({ chargeId, reason }: { chargeId: string; reason: string }) =>
+    api<TenantStatement>(`/api/platform/charges/${chargeId}/void`, { method: 'POST', body: { reason } }),
+  )
+
+export function useTenantAdmins(tenantId: string | null) {
+  return useQuery({
+    queryKey: [...keys.platform, 'admins', tenantId],
+    queryFn: () => api<TenantAdmin[]>(`/api/platform/tenants/${tenantId}/admins`),
+    enabled: tenantId !== null,
+  })
+}
+
+export const useUnlockAdmin = () =>
+  usePlatformMutation(({ tenantId, userId }: { tenantId: string; userId: string }) =>
+    api<TenantAdmin[]>(`/api/platform/tenants/${tenantId}/admins/${userId}/unlock`, { method: 'POST' }),
+  )
+
+export const useResetAdminPassword = () =>
+  usePlatformMutation(({ tenantId, userId }: { tenantId: string; userId: string }) =>
+    api<{ email: string; password: string }>(`/api/platform/tenants/${tenantId}/admins/${userId}/reset-password`, { method: 'POST' }),
+  )
+
 export const useSetPlan = () =>
   usePlatformMutation(({ id, employeeLimit }: { id: string; employeeLimit: number | null }) =>
     api<TenantRow>(`/api/platform/tenants/${id}/plan`, { method: 'PUT', body: { employeeLimit } }),
+  )
+
+/* ───────────── Grupo de empresas ───────────── */
+
+export function useGroupOverview(enabled = true) {
+  return useQuery({ queryKey: ['group', 'overview'], queryFn: () => api<GroupOverview>('/api/group/overview'), enabled, refetchInterval: 120_000 })
+}
+
+function useGroupMutation<TInput>(request: (input: TInput) => Promise<unknown>) {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: request, onSuccess: () => client.invalidateQueries({ queryKey: ['group'] }) })
+}
+
+export const useCreateCompany = () =>
+  useGroupMutation((input: { name: string; timeZoneId: string; legalName: string | null; rfc: string | null; adminEmail: string | null }) =>
+    api<GroupCompany>('/api/group/companies', { method: 'POST', body: input }),
+  )
+
+export const useUpdateCompany = () =>
+  useGroupMutation(({ id, ...input }: { id: string; name: string; legalName: string | null; rfc: string | null }) =>
+    api<GroupCompany>(`/api/group/companies/${id}`, { method: 'PUT', body: input }),
+  )
+
+export const useSetCompanyActive = () =>
+  useGroupMutation(({ id, active }: { id: string; active: boolean }) =>
+    api<GroupCompany>(`/api/group/companies/${id}/${active ? 'activate' : 'suspend'}`, { method: 'POST' }),
+  )
+
+export const useSetCompanyLimit = () =>
+  usePlatformMutation(({ id, maxCompanies }: { id: string; maxCompanies: number | null }) =>
+    api<TenantRow>(`/api/platform/tenants/${id}/company-limit`, { method: 'PUT', body: { maxCompanies } }),
   )
 
 export const useSetSubscription = () =>

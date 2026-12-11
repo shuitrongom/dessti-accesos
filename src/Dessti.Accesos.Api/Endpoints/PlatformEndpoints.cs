@@ -89,6 +89,32 @@ internal static class PlatformEndpoints
             CancellationToken ct) =>
             await validator.CheckAsync(command, ct) ?? (await platform.VoidPaymentAsync(id, command, ct)).ToHttp());
 
+        group.MapPost("/tenants/{id:guid}/charges", async (
+            Guid id,
+            RecordChargeCommand command,
+            IValidator<RecordChargeCommand> validator,
+            IPlatformService platform,
+            CancellationToken ct) =>
+            await validator.CheckAsync(command, ct) ?? (await platform.RecordChargeAsync(id, command, ct)).ToHttp());
+
+        group.MapPost("/charges/{id:guid}/void", async (
+            Guid id,
+            VoidPaymentCommand command,
+            IValidator<VoidPaymentCommand> validator,
+            IPlatformService platform,
+            CancellationToken ct) =>
+            await validator.CheckAsync(command, ct) ?? (await platform.VoidChargeAsync(id, command, ct)).ToHttp());
+
+        // Soporte: administradores de la empresa (o del grupo y sus empresas), desbloqueo y contraseña temporal.
+        group.MapGet("/tenants/{id:guid}/admins", async (Guid id, IPlatformService platform, CancellationToken ct) =>
+            (await platform.ListAdminsAsync(id, ct)).ToHttp());
+
+        group.MapPost("/tenants/{id:guid}/admins/{userId:guid}/unlock", async (Guid id, Guid userId, IPlatformService platform, CancellationToken ct) =>
+            (await platform.UnlockAdminAsync(id, userId, ct)).ToHttp());
+
+        group.MapPost("/tenants/{id:guid}/admins/{userId:guid}/reset-password", async (Guid id, Guid userId, IPlatformService platform, CancellationToken ct) =>
+            (await platform.ResetAdminPasswordAsync(id, userId, ct)).ToHttp());
+
         group.MapPut("/tenants/{id:guid}/plan", async (
             Guid id,
             SetPlanCommand command,
@@ -104,6 +130,14 @@ internal static class PlatformEndpoints
             IPlatformService platform,
             CancellationToken ct) =>
             await validator.CheckAsync(command, ct) ?? (await platform.SetSubscriptionAsync(id, command, ct)).ToHttp());
+
+        group.MapPut("/tenants/{id:guid}/company-limit", async (
+            Guid id,
+            SetCompanyLimitCommand command,
+            IValidator<SetCompanyLimitCommand> validator,
+            IPlatformService platform,
+            CancellationToken ct) =>
+            await validator.CheckAsync(command, ct) ?? (await platform.SetCompanyLimitAsync(id, command, ct)).ToHttp());
 
         group.MapGet("/announcements", async (IPlatformService platform, CancellationToken ct) =>
             (await platform.ListAnnouncementsAsync(ct)).ToHttp());

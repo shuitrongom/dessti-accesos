@@ -7,7 +7,9 @@ import {
   Building2,
   CalendarDays,
   ClipboardList,
+  Contact,
   CalendarRange,
+  ChevronDown,
   FileCheck2,
   FileUp,
   History,
@@ -19,6 +21,7 @@ import {
   LogOut,
   MapPin,
   MoreHorizontal,
+  Network,
   Palette,
   PartyPopper,
   Users,
@@ -28,6 +31,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { useBranding, useLogoUrl, usePendingIncidences, usePlatformAlerts } from '../api/queries'
 import { AnnouncementBanner } from '../components/AnnouncementBanner'
+import { CompanySwitcherBar } from '../components/CompanySwitcherBar'
 import { SubscriptionBanner } from '../components/SubscriptionBanner'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { PhotoEditorModal } from '../components/PhotoEditorModal'
@@ -53,6 +57,31 @@ interface NavItem {
   end?: boolean
   /** Texto para quien solo es empleado (mismo lenguaje que el sistema original: Registro, Hist. accesos…). */
   employeeLabel?: string
+  /** Sección del menú lateral; sin sección va arriba, siempre visible. */
+  section?: SectionKey
+}
+
+type SectionKey = 'attendance' | 'people' | 'reports' | 'settings'
+
+const sections: { key: SectionKey; label: string; defaultOpen: boolean }[] = [
+  { key: 'attendance', label: 'Asistencia', defaultOpen: true },
+  { key: 'people', label: 'Personal', defaultOpen: true },
+  { key: 'reports', label: 'Reportes', defaultOpen: false },
+  { key: 'settings', label: 'Configuración', defaultOpen: false },
+]
+
+const SECTIONS_KEY = 'dessti.menu.sections'
+
+function readOpenSections(): Partial<Record<SectionKey, boolean>> {
+  try {
+    return JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? '{}') as Partial<Record<SectionKey, boolean>>
+  } catch {
+    return {}
+  }
+}
+
+function isActivePath(item: NavItem, pathname: string) {
+  return item.end || item.to === '/' ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)
 }
 
 const navigation: NavItem[] = [
@@ -63,25 +92,31 @@ const navigation: NavItem[] = [
   { to: '/plataforma/bitacora', label: 'Bitácora', icon: ScrollText, roles: ['SuperAdmin'] },
   { to: '/plataforma/ajustes', label: 'Ajustes', icon: Settings2, roles: ['SuperAdmin'] },
   { to: '/', label: 'Inicio', employeeLabel: 'Registro', icon: LayoutDashboard, roles: ['Admin', 'Supervisor', 'Employee'], end: true },
-  { to: '/accesos', label: 'Accesos', employeeLabel: 'Hist. accesos', short: 'Accesos', icon: History, roles: ['Admin', 'Supervisor', 'Employee'] },
-  { to: '/asistencia', label: 'Asistencia', employeeLabel: 'Hist. asistencia', short: 'Asistencia', icon: CalendarDays, roles: ['Admin', 'Supervisor', 'Employee'] },
-  { to: '/incidencias', label: 'Incidencias', short: 'Incidencias', icon: FileCheck2, roles: ['Admin', 'Supervisor', 'Employee'] },
-  { to: '/cumplimiento', label: 'Cumplimiento LFT', short: 'LFT', icon: Scale, roles: ['Admin', 'Supervisor'] },
-  { to: '/indicadores', label: 'Indicadores', icon: BarChart3, roles: ['Admin', 'Supervisor'] },
-  { to: '/turnos', label: 'Rol de turnos', short: 'Turnos', icon: CalendarRange, roles: ['Admin', 'Supervisor'] },
-  { to: '/empleados', label: 'Empleados', icon: Users, roles: ['Admin', 'Supervisor'] },
-  { to: '/politicas', label: 'Políticas', icon: ClipboardList, roles: ['Admin', 'Supervisor'] },
-  { to: '/sedes', label: 'Sedes', icon: MapPin, roles: ['Admin', 'Supervisor'] },
-  { to: '/festivos', label: 'Días festivos', short: 'Festivos', icon: PartyPopper, roles: ['Admin', 'Supervisor'] },
-  { to: '/dispositivos', label: 'Dispositivos', icon: MonitorSmartphone, roles: ['Admin', 'Supervisor'] },
-  { to: '/carga-masiva', label: 'Carga masiva', short: 'Carga', icon: FileUp, roles: ['Admin'] },
-  { to: '/kioscos', label: 'Kioscos QR', short: 'Kioscos', icon: QrCode, roles: ['Admin'] },
-  { to: '/auditoria', label: 'Auditoría', icon: ScrollText, roles: ['Admin'] },
-  { to: '/parametros', label: 'Parámetros', short: 'Parámetros', icon: Palette, roles: ['Admin'] },
+  { to: '/mi-espacio', label: 'Mi espacio', short: 'Mi espacio', icon: Contact, roles: ['Admin', 'Supervisor', 'Employee'] },
+  { to: '/accesos', label: 'Accesos', employeeLabel: 'Hist. accesos', short: 'Accesos', icon: History, roles: ['Admin', 'Supervisor', 'Employee'], section: 'attendance' },
+  { to: '/asistencia', label: 'Asistencia', employeeLabel: 'Hist. asistencia', short: 'Asistencia', icon: CalendarDays, roles: ['Admin', 'Supervisor', 'Employee'], section: 'attendance' },
+  { to: '/incidencias', label: 'Incidencias', short: 'Incidencias', icon: FileCheck2, roles: ['Admin', 'Supervisor', 'Employee'], section: 'attendance' },
+  { to: '/turnos', label: 'Rol de turnos', short: 'Turnos', icon: CalendarRange, roles: ['Admin', 'Supervisor'], section: 'attendance' },
+  { to: '/empleados', label: 'Empleados', icon: Users, roles: ['Admin', 'Supervisor'], section: 'people' },
+  { to: '/rh', label: 'Recursos Humanos', short: 'RH', icon: Contact, roles: ['Admin'], section: 'people' },
+  { to: '/carga-masiva', label: 'Carga masiva', short: 'Carga', icon: FileUp, roles: ['Admin'], section: 'people' },
+  { to: '/indicadores', label: 'Indicadores', icon: BarChart3, roles: ['Admin', 'Supervisor'], section: 'reports' },
+  { to: '/cumplimiento', label: 'Cumplimiento LFT', short: 'LFT', icon: Scale, roles: ['Admin', 'Supervisor'], section: 'reports' },
+  { to: '/auditoria', label: 'Auditoría', icon: ScrollText, roles: ['Admin'], section: 'reports' },
+  { to: '/politicas', label: 'Políticas y horas extra', short: 'Políticas', icon: ClipboardList, roles: ['Admin', 'Supervisor'], section: 'settings' },
+  { to: '/sedes', label: 'Sedes', icon: MapPin, roles: ['Admin', 'Supervisor'], section: 'settings' },
+  { to: '/festivos', label: 'Días festivos', short: 'Festivos', icon: PartyPopper, roles: ['Admin', 'Supervisor'], section: 'settings' },
+  { to: '/dispositivos', label: 'Dispositivos', icon: MonitorSmartphone, roles: ['Admin', 'Supervisor'], section: 'settings' },
+  { to: '/kioscos', label: 'Kioscos QR', short: 'Kioscos', icon: QrCode, roles: ['Admin'], section: 'settings' },
+  { to: '/parametros', label: 'Parámetros', short: 'Parámetros', icon: Palette, roles: ['Admin'], section: 'settings' },
 ]
+
+/** Menú del administrador de grupo cuando está en la vista del grupo. */
+const groupNavigation: NavItem[] = [{ to: '/grupo', label: 'Mi grupo', short: 'Grupo', icon: Network, roles: ['GroupAdmin'] }]
 
 const roleLabels: Record<Role, string> = {
   SuperAdmin: 'Super administrador',
+  GroupAdmin: 'Administrador del grupo',
   Admin: 'Administrador',
   Supervisor: 'Supervisor',
   Employee: 'Empleado',
@@ -91,8 +126,7 @@ const roleLabels: Record<Role, string> = {
 function currentTitle(items: NavItem[], pathname: string): string {
   let best: NavItem | undefined
   for (const item of items) {
-    const matches = item.end || item.to === '/' ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)
-    if (matches && (!best || item.to.length > best.to.length)) best = item
+    if (isActivePath(item, pathname) && (!best || item.to.length > best.to.length)) best = item
   }
   return best?.label ?? 'Dessti Accesos'
 }
@@ -103,10 +137,20 @@ export function AppShell() {
   const [passwordOpen, setPasswordOpen] = useState(false)
   const [twoFactorOpen, setTwoFactorOpen] = useState(false)
   const [photoOpen, setPhotoOpen] = useState(false)
+  const [openSections, setOpenSections] = useState(readOpenSections)
   const location = useLocation()
 
   // El cajón se cierra al navegar.
   useEffect(() => setDrawerOpen(false), [location.pathname])
+
+  // Al llegar a una pantalla, su sección del menú se abre (sin cerrar las demás); después se puede plegar a mano.
+  useEffect(() => {
+    const active = navigation.find((i) => i.section && isActivePath(i, location.pathname))
+    if (active?.section) {
+      const key = active.section
+      setOpenSections((current) => (current[key] ? current : { ...current, [key]: true }))
+    }
+  }, [location.pathname])
 
   // Identidad de la empresa: sus colores tiñen toda la interfaz; el super administrador ve la de Dessti.
   const isTenantUser = Boolean(user) && !hasRole('SuperAdmin') && !user?.mustChangePassword
@@ -159,11 +203,61 @@ export function AppShell() {
   }
 
   const onlyEmployee = !hasRole('SuperAdmin', 'Admin', 'Supervisor')
-  const items = navigation
+  // El grupo también opera como una empresa más (sus propios empleados y sedes): conserva el menú completo.
+  const items = (hasRole('GroupAdmin') ? [...groupNavigation, ...navigation] : navigation)
     .filter((item) => hasRole(...item.roles))
     .map((item) => (onlyEmployee && item.employeeLabel ? { ...item, label: item.employeeLabel, short: item.employeeLabel.replace('Hist. ', '') } : item))
   const needsMore = items.length > 5
-  const tabs = needsMore ? items.slice(0, 4) : items
+  // Pestañas del móvil: lo de uso diario (Mi espacio queda en "Más").
+  const tabs = needsMore ? items.filter((i) => i.to !== '/mi-espacio').slice(0, 4) : items
+  // Menú lateral: arriba lo que no tiene sección; luego las secciones plegables. Un empleado ve la lista simple.
+  const grouped = !onlyEmployee && !isPlatformUser
+  const topItems = grouped ? items.filter((i) => !i.section) : items
+  const sectionGroups = grouped
+    ? sections.map((s) => ({ ...s, items: items.filter((i) => i.section === s.key) })).filter((s) => s.items.length > 0)
+    : []
+  const toggleSection = (key: SectionKey, open: boolean) => {
+    const next = { ...openSections, [key]: !open }
+    setOpenSections(next)
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify(next))
+    } catch {
+      /* sin almacenamiento: solo dura la sesión */
+    }
+  }
+  const renderItem = ({ to, label, icon: Icon, end }: NavItem) => (
+    <li key={to}>
+      <NavLink
+        to={to}
+        end={end ?? false}
+        className={({ isActive }) =>
+          clsx(
+            'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all',
+            isActive ? 'bg-white/15 text-white shadow-inner' : 'text-white/70 hover:bg-white/10 hover:text-white',
+          )
+        }
+      >
+        {({ isActive }) => (
+          <>
+            <span
+              className={clsx(
+                'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent-400 transition-opacity',
+                isActive ? 'opacity-100' : 'opacity-0',
+              )}
+              aria-hidden="true"
+            />
+            <Icon className={clsx('size-5 shrink-0 transition-colors', isActive && 'text-accent-400')} />
+            {label}
+            {to === '/incidencias' && pendingCount > 0 && (
+              <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white" aria-label={`${pendingCount} por aprobar`}>
+                {pendingCount}
+              </span>
+            )}
+          </>
+        )}
+      </NavLink>
+    </li>
+  )
   const displayName = user?.fullName ?? user?.email ?? ''
   const roleText = user?.roles.map((role) => roleLabels[role]).join(', ') ?? ''
   const workspace = user?.tenantName ?? 'Plataforma'
@@ -210,41 +304,30 @@ export function AppShell() {
         </div>
       </div>
 
-      <ul className="relative flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {items.map(({ to, label, icon: Icon, end }) => (
-          <li key={to}>
-            <NavLink
-              to={to}
-              end={end ?? false}
-              className={({ isActive }) =>
-                clsx(
-                  'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all',
-                  isActive ? 'bg-white/10 text-white shadow-inner' : 'text-slate-400 hover:bg-white/5 hover:text-white',
-                )
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <span
-                    className={clsx(
-                      'absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent-400 transition-opacity',
-                      isActive ? 'opacity-100' : 'opacity-0',
-                    )}
-                    aria-hidden="true"
-                  />
-                  <Icon className={clsx('size-5 shrink-0 transition-colors', isActive && 'text-accent-400')} />
-                  {label}
-                  {to === '/incidencias' && pendingCount > 0 && (
-                    <span className="ml-auto grid min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white" aria-label={`${pendingCount} por aprobar`}>
-                      {pendingCount}
-                    </span>
-                  )}
-                </>
-              )}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+      <div className="relative flex-1 overflow-y-auto px-3 py-2">
+        <ul className="space-y-1">{topItems.map(renderItem)}</ul>
+        {sectionGroups.map((s) => {
+          // Siempre se puede plegar; al navegar se abre sola la sección de la pantalla actual (efecto de arriba).
+          const open = openSections[s.key] ?? s.defaultOpen
+          return (
+            <div key={s.key} className="mt-3">
+              <button
+                type="button"
+                onClick={() => toggleSection(s.key, open)}
+                aria-expanded={open}
+                className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/55 transition-colors hover:bg-white/5 hover:text-white"
+              >
+                <span className="flex items-center gap-2">
+                  {s.label}
+                  {!open && s.key === 'attendance' && pendingCount > 0 && <span className="size-2 rounded-full bg-red-500" aria-label="Incidencias por aprobar" />}
+                </span>
+                <ChevronDown className={clsx('size-4 transition-transform', !open && '-rotate-90')} aria-hidden="true" />
+              </button>
+              {open && <ul className="mt-1 space-y-1">{s.items.map(renderItem)}</ul>}
+            </div>
+          )
+        })}
+      </div>
 
       {/* La cuenta vive arriba a la derecha; aquí solo queda la firma del producto. */}
       <div className="relative border-t border-white/10 px-5 py-4">
@@ -293,6 +376,7 @@ export function AppShell() {
           <TopBar {...accountActions} title={currentTitle(items, location.pathname)} bell={bell} showRealtime={isTenantUser} />
           <main id="contenido" className="min-w-0 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
             <div className="mx-auto max-w-6xl">
+              {hasRole('GroupAdmin') && !user?.isGroupMode && <CompanySwitcherBar />}
               <SubscriptionBanner enabled={isTenantUser && hasRole('Admin')} />
               <AnnouncementBanner enabled={isTenantUser} />
             </div>

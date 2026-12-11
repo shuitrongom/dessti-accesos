@@ -1,6 +1,6 @@
 import clsx from 'clsx'
-import { Activity, CalendarClock, Clock, Gauge, History, KeyRound, PauseCircle, Pencil, PlayCircle, Plus, Receipt, Search, Users, Wallet, Wand2 } from 'lucide-react'
-import { BalanceChip, PaymentsModal, PlanModal, SubscriptionChip, SubscriptionModal } from '../components/TenantCommerce'
+import { Activity, Building2, CalendarClock, Clock, Gauge, History, Network, KeyRound, PauseCircle, Pencil, PlayCircle, Plus, Receipt, Search, Users, Wallet, Wand2 } from 'lucide-react'
+import { AdminsModal, BalanceChip, CompanyLimitModal, PaymentsModal, PlanModal, SubscriptionChip, SubscriptionModal } from '../components/TenantCommerce'
 import { StatusDot } from '../components/TechHero'
 import { tenantHealth, tenantHealthLook } from '../lib/platform'
 import { useMemo, useState, type FormEvent } from 'react'
@@ -104,6 +104,8 @@ export function TenantsPage() {
   const [paymentsFor, setPaymentsFor] = useState<TenantRow | null>(null)
   const [planFor, setPlanFor] = useState<TenantRow | null>(null)
   const [subscriptionFor, setSubscriptionFor] = useState<TenantRow | null>(null)
+  const [companyLimitFor, setCompanyLimitFor] = useState<TenantRow | null>(null)
+  const [adminsFor, setAdminsFor] = useState<TenantRow | null>(null)
   const activity = usePlatformActivity()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<TenantFilter>('all')
@@ -234,6 +236,13 @@ export function TenantsPage() {
                     </div>
                     <p className="mt-0.5 truncate text-sm text-slate-500">{tenant.adminEmail ?? 'Sin administrador'}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {tenant.isGroup && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-xs font-semibold text-violet-800">
+                          <Building2 className="size-3" aria-hidden="true" />
+                          Grupo · {tenant.companies ?? 0}
+                          {tenant.maxCompanies != null ? ` de ${tenant.maxCompanies}` : ''} {tenant.companies === 1 ? 'empresa' : 'empresas'}
+                        </span>
+                      )}
                       <BalanceChip balance={tenant.balance} currency={currency} />
                       <SubscriptionChip tenant={tenant} />
                       <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
@@ -244,7 +253,14 @@ export function TenantsPage() {
                   </div>
 
                   <div className="shrink-0 text-right">
-                    <p className="text-2xl font-extrabold tabular-nums text-brand-900">{formatMoney(tenant.billingAmount, currency)}</p>
+                    <p className="text-2xl font-extrabold tabular-nums text-brand-900">
+                      {formatMoney(tenant.isGroup ? (tenant.periodAmount ?? 0) : tenant.billingAmount, currency)}
+                    </p>
+                    {tenant.isGroup && (
+                      <p className="text-xs font-medium text-violet-700">
+                        {tenant.billableCompanies ?? 0} × {formatMoney(tenant.billingAmount, currency)} por empresa
+                      </p>
+                    )}
                     <p className="text-xs text-slate-500">
                       {billingCycleLabels[tenant.billingCycle]}
                       {tenant.billingCycle !== 'Lifetime' && tenant.billingCycle !== 'Monthly' && (
@@ -296,9 +312,19 @@ export function TenantsPage() {
                       <CalendarClock className="size-4" aria-hidden="true" />
                       Suscripción
                     </Button>
+                    {tenant.isGroup && (
+                      <Button variant="secondary" onClick={() => setCompanyLimitFor(tenant)}>
+                        <Building2 className="size-4" aria-hidden="true" />
+                        Empresas
+                      </Button>
+                    )}
                     <Button variant="secondary" onClick={() => setPlanFor(tenant)}>
                       <Gauge className="size-4" aria-hidden="true" />
                       Plan
+                    </Button>
+                    <Button variant="secondary" onClick={() => setAdminsFor(tenant)}>
+                      <KeyRound className="size-4" aria-hidden="true" />
+                      Accesos
                     </Button>
                     <Button variant={tenant.isActive ? 'ghost' : 'secondary'} onClick={() => setToggleFor(tenant)}>
                       {tenant.isActive ? <PauseCircle className="size-4" aria-hidden="true" /> : <PlayCircle className="size-4" aria-hidden="true" />}
@@ -317,6 +343,8 @@ export function TenantsPage() {
       <PaymentsModal tenant={paymentsFor} currency={currency} onClose={() => setPaymentsFor(null)} />
       <PlanModal tenant={planFor} onClose={() => setPlanFor(null)} />
       <SubscriptionModal tenant={subscriptionFor} onClose={() => setSubscriptionFor(null)} />
+      <CompanyLimitModal tenant={companyLimitFor} onClose={() => setCompanyLimitFor(null)} />
+      <AdminsModal tenant={adminsFor} onClose={() => setAdminsFor(null)} />
       <Modal open={renaming !== null} title="Cambiar nombre de la empresa" onClose={() => setRenaming(null)}>
         {renaming && <RenameTenantForm key={renaming.id} tenant={renaming} onClose={() => setRenaming(null)} />}
       </Modal>
@@ -360,6 +388,8 @@ function CreateTenantModal({ open, onClose, currency }: { open: boolean; onClose
     adminEmail: '',
     adminPassword: '',
   })
+  const [isGroup, setIsGroup] = useState(false)
+  const [maxCompanies, setMaxCompanies] = useState('')
   const [error, setError] = useState<ApiError | null>(null)
   const [createdPassword, setCreatedPassword] = useState<{ email: string; password: string } | null>(null)
 
@@ -382,8 +412,10 @@ function CreateTenantModal({ open, onClose, currency }: { open: boolean; onClose
         billingStartDate: form.startDate || null,
         adminEmail: form.adminEmail.trim(),
         adminPassword: form.adminPassword,
+        isGroup,
+        maxCompanies: isGroup && maxCompanies.trim() ? Number(maxCompanies) : null,
       })
-      toast('success', `Empresa «${form.name.trim()}» creada.`)
+      toast('success', isGroup ? `Grupo «${form.name.trim()}» creado. Su administrador ya puede dar de alta sus empresas.` : `Empresa «${form.name.trim()}» creada.`)
       setCreatedPassword({ email: form.adminEmail.trim(), password: form.adminPassword })
       setForm((current) => ({ ...current, name: '', amount: '', adminEmail: '', adminPassword: '' }))
     } catch (err) {
@@ -430,24 +462,56 @@ function CreateTenantModal({ open, onClose, currency }: { open: boolean; onClose
             </SelectField>
           </div>
 
+          <label
+            className={clsx(
+              'flex cursor-pointer items-start gap-3 rounded-xl px-3 py-3 ring-1 transition-colors',
+              isGroup ? 'bg-violet-50 ring-violet-300' : 'bg-white ring-slate-200 hover:bg-slate-50',
+            )}
+          >
+            <input type="checkbox" checked={isGroup} onChange={(e) => setIsGroup(e.target.checked)} className="mt-0.5 size-5 accent-accent-600" />
+            <span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-brand-900">
+                <Network className="size-4 text-violet-600" aria-hidden="true" />
+                Es un grupo de empresas
+              </span>
+              <span className="block text-xs text-slate-500">
+                Un solo cobro para el dueño del grupo. Su administrador crea las empresas (cada una aislada con su logo, colores, razón social, sedes y
+                empleados), entra a cada una y ve tableros consolidados. Aquí solo verás el grupo.
+              </span>
+            </span>
+          </label>
+
           <ChoiceCards legend="¿Cómo se le cobrará?" value={form.cycle} options={cycleOptions} onChange={(cycle) => setForm((c) => ({ ...c, cycle }))} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <MoneyField
-              label={lifetime ? 'Monto del pago único' : 'Monto por periodo'}
+              label={isGroup ? (lifetime ? 'Pago único por empresa' : 'Precio por empresa, por periodo') : lifetime ? 'Monto del pago único' : 'Monto por periodo'}
               currency={currency}
               required
               value={form.amount}
               onChange={set('amount')}
               error={fieldError(error, 'BillingAmount')}
               hint={
-                amountValid && !lifetime
-                  ? `Equivale a ${formatMoney(monthlyEquivalent(form.cycle, amount), currency)} al mes.`
-                  : lifetime
-                    ? 'Se registra como ingreso único, no recurrente.'
-                    : undefined
+                isGroup
+                  ? 'En cada corte se cobra este precio por cada empresa activa del grupo. Las empresas no ven nada de cobros.'
+                  : amountValid && !lifetime
+                    ? `Equivale a ${formatMoney(monthlyEquivalent(form.cycle, amount), currency)} al mes.`
+                    : lifetime
+                      ? 'Se registra como ingreso único, no recurrente.'
+                      : undefined
               }
             />
+            {isGroup && (
+              <Field
+                label="Límite de empresas (opcional)"
+                type="number"
+                min={1}
+                max={10000}
+                value={maxCompanies}
+                onChange={(e) => setMaxCompanies(e.target.value)}
+                hint="Cuántas empresas puede dar de alta el administrador del grupo. Vacío = sin límite."
+              />
+            )}
             <Field label="Inicio del cobro" type="date" required value={form.startDate} onChange={set('startDate')} error={fieldError(error, 'BillingStartDate')} />
           </div>
 

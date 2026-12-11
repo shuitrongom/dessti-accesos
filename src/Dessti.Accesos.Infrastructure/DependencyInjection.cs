@@ -77,6 +77,8 @@ public static class DependencyInjection
         services.AddScoped<PlatformService>();
         services.AddScoped<IPlatformService>(sp => sp.GetRequiredService<PlatformService>());
         services.AddScoped<IAnnouncementFeed, AnnouncementFeed>();
+        services.AddScoped<Application.Groups.IGroupService, Platform.GroupService>();
+        services.AddScoped<Application.Hr.IHrService, Hr.HrService>();
 
         services.AddMemoryCache();
         services.AddOptions<GeocodingOptions>().Bind(configuration.GetSection(GeocodingOptions.SectionName));

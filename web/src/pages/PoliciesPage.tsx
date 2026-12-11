@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 import { useCreatePolicy, usePolicies, useUpdatePolicy } from '../api/queries'
 import type { Policy, PolicyDay } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { AssignOvertimeModal, OvertimeExplainer } from '../components/OvertimeHelp'
 import { Button, Card, EmptyState, ErrorState, Field, Modal, PageHeader, SelectField, Skeleton, useToast } from '../components/ui'
 import { shortTime, toApiTime, weekdayLabel, weekdays } from '../lib/format'
 
@@ -91,6 +92,7 @@ export function PoliciesPage() {
   const policies = usePolicies()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<Policy | null>(null)
+  const [assigning, setAssigning] = useState(false)
 
   return (
     <>
@@ -99,13 +101,25 @@ export function PoliciesPage() {
         description="Horarios y tolerancias que definen puntualidad, retardos y faltas."
         actions={
           isAdmin && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus className="size-4" aria-hidden="true" />
-              Nueva política
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => setAssigning(true)}>
+                <Hourglass className="size-4" aria-hidden="true" />
+                Asignar horas extra
+              </Button>
+              <Button onClick={() => setCreating(true)}>
+                <Plus className="size-4" aria-hidden="true" />
+                Nueva política
+              </Button>
+            </div>
           )
         }
       />
+      {isAdmin && (
+        <Card className="mb-4 p-4">
+          <OvertimeExplainer />
+        </Card>
+      )}
+      <AssignOvertimeModal open={assigning} onClose={() => setAssigning(false)} />
 
       {policies.isPending && <Skeleton className="h-40 w-full" />}
       {policies.isError && <Card><ErrorState message="No se pudieron cargar las políticas." onRetry={() => void policies.refetch()} /></Card>}
@@ -419,9 +433,10 @@ function PolicyForm({ policy, onClose }: { policy?: Policy; onClose: () => void 
           Horas extra
         </h3>
         <p className="mt-1 text-xs text-slate-500">
-          Estas reglas se suman a los topes de la Ley Federal del Trabajo (4 h por día, 4 días y el máximo semanal del año); nunca los relajan. Doble y triple se
-          calculan como siempre.
+          Aplican a todos los empleados con esta política. Se suman a los topes de la Ley Federal del Trabajo (4 h por día, 4 días y el máximo semanal del año);
+          nunca los relajan. Doble y triple se calculan como siempre.
         </p>
+        <OvertimeExplainer />
 
         <label
           className={clsx(

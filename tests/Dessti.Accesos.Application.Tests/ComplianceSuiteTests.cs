@@ -132,6 +132,19 @@ public class ComplianceSuiteTests
     }
 
     [Fact]
+    public async Task Administrador_asigna_horas_extra_aprobadas_en_un_paso_y_el_supervisor_no()
+    {
+        var assign = new CreateIncidenceCommand(_employee.Id, IncidenceType.OvertimeAuthorization, Monday, Monday, "Cierre de mes", Minutes: 120, ApproveNow: true);
+
+        var byAdmin = await Incidences(AdminUser()).CreateAsync(assign, CancellationToken.None);
+        var bySupervisor = await Incidences(SupervisorUser()).CreateAsync(assign with { FromDate = Monday.AddDays(1), ToDate = Monday.AddDays(1) }, CancellationToken.None);
+
+        Assert.True(byAdmin.IsSuccess, byAdmin.Error?.Message);
+        Assert.Equal(IncidenceStatus.Approved, byAdmin.Value.Status);
+        Assert.Equal("incidence.approve_now_forbidden", bySupervisor.Error!.Code);
+    }
+
+    [Fact]
     public async Task Justificante_aprobado_convierte_la_falta_en_dia_justificado()
     {
         // Lunes sin entrada: el cierre lo marca como falta.

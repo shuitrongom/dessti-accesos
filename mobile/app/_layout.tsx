@@ -27,7 +27,9 @@ function Gate() {
   useEffect(() => {
     if (status !== 'signedIn' || !lastResponse) return
     const route = lastResponse.notification.request.content.data?.route
-    router.navigate(route === 'incidences' ? '/incidences' : '/')
+    if (route === 'incidences') router.navigate('/incidences')
+    else if (route === 'communications' || route === 'surveys') router.navigate('/rh')
+    else router.navigate('/')
   }, [status, lastResponse])
 
   useEffect(() => {
@@ -41,6 +43,9 @@ function Gate() {
       <Stack.Protected guard={status === 'signedIn'}>
         <Stack.Screen name="(app)" />
         <Stack.Screen name="enroll" options={{ gestureEnabled: false, animation: 'fade' }} />
+        <Stack.Screen name="ine" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="rh" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="survey" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'locked'}>
         <Stack.Screen name="locked" />

@@ -24,7 +24,20 @@ public sealed record TenantRowDto(
     decimal Balance,
     DateOnly? SubscriptionEndsOn = null,
     SubscriptionState SubscriptionState = SubscriptionState.Unlimited,
-    int? SubscriptionDaysLeft = null);
+    int? SubscriptionDaysLeft = null,
+    bool IsGroup = false,
+    int Companies = 0,
+    int? MaxCompanies = null,
+    int BillableCompanies = 0,
+    decimal PeriodAmount = 0);
+
+/// <summary>Grupo: cuántas empresas puede dar de alta su administrador (null = sin límite).</summary>
+public sealed record SetCompanyLimitCommand(int? MaxCompanies);
+
+public sealed class SetCompanyLimitValidator : AbstractValidator<SetCompanyLimitCommand>
+{
+    public SetCompanyLimitValidator() => RuleFor(x => x.MaxCompanies).InclusiveBetween(1, Tenant.MaxCompaniesLimit).When(x => x.MaxCompanies is not null);
+}
 
 /// <summary>
 /// Renovación o ajuste de la suscripción. Con <paramref name="Months"/> se suma ese número de meses (1, 3, 6, 12…) a la
@@ -142,7 +155,8 @@ public sealed record PaymentDto(
     string? VoidReason,
     DateTimeOffset? VoidedAtUtc);
 
-public sealed record ExpectedChargeDto(DateOnly Date, decimal Amount, BillingCycle Cycle);
+/// <param name="Units">Grupo: empresas cobradas en ese corte.</param>
+public sealed record ExpectedChargeDto(DateOnly Date, decimal Amount, BillingCycle Cycle, int Units = 1, decimal UnitPrice = 0);
 
 /// <param name="Balance">Positivo: lo que la empresa debe. Negativo: saldo a favor.</param>
 public sealed record TenantStatementDto(
@@ -153,7 +167,41 @@ public sealed record TenantStatementDto(
     decimal Balance,
     DateOnly? NextChargeDate,
     IReadOnlyList<ExpectedChargeDto> Charges,
-    IReadOnlyList<PaymentDto> Payments);
+    IReadOnlyList<PaymentDto> Payments)
+{
+    /// <summary>Cargos adicionales con concepto (venta, implementación…), incluidos los anulados para el historial.</summary>
+    public IReadOnlyList<ExtraChargeDto> ExtraCharges { get; init; } = [];
+}
+
+public sealed record ExtraChargeDto(
+    Guid Id,
+    string Concept,
+    decimal Amount,
+    DateOnly ChargedOn,
+    string? RecordedBy,
+    DateTimeOffset RecordedAtUtc,
+    bool IsVoided,
+    string? VoidReason);
+
+public sealed record RecordChargeCommand(string Concept, decimal Amount, DateOnly ChargedOn);
+
+/* ───────────── Administradores de las empresas (soporte del super administrador) ───────────── */
+
+/// <param name="TenantName">Empresa del administrador (en un grupo puede ser el grupo o una de sus empresas).</param>
+public sealed record TenantAdminDto(
+    Guid UserId,
+    string Email,
+    Guid TenantId,
+    string TenantName,
+    bool IsGroupAdmin,
+    bool IsActive,
+    bool IsLockedOut,
+    DateTimeOffset? LockedUntilUtc,
+    int FailedAttempts,
+    bool MustChangePassword);
+
+/// <param name="Password">Se muestra una sola vez; el administrador debe cambiarla al entrar.</param>
+public sealed record TemporaryPasswordDto(string Email, string Password);
 
 public sealed record RecordPaymentCommand(decimal Amount, DateOnly PaidOn, PaymentMethod Method, string? Reference, string? Notes);
 
@@ -212,7 +260,9 @@ public sealed record CreateTenantCommand(
     decimal BillingAmount,
     DateOnly? BillingStartDate,
     string AdminEmail,
-    string AdminPassword);
+    string AdminPassword,
+    bool IsGroup = false,
+    int? MaxCompanies = null);
 
 public sealed record UpdateTenantCommand(string Name);
 
@@ -234,8 +284,15 @@ public interface IPlatformService
     Task<Result<TenantStatementDto>> StatementAsync(Guid tenantId, CancellationToken ct);
     Task<Result<TenantStatementDto>> RecordPaymentAsync(Guid tenantId, RecordPaymentCommand command, CancellationToken ct);
     Task<Result<TenantStatementDto>> VoidPaymentAsync(Guid paymentId, VoidPaymentCommand command, CancellationToken ct);
+    Task<Result<TenantStatementDto>> RecordChargeAsync(Guid tenantId, RecordChargeCommand command, CancellationToken ct);
+    Task<Result<TenantStatementDto>> VoidChargeAsync(Guid chargeId, VoidPaymentCommand command, CancellationToken ct);
+
+    Task<Result<IReadOnlyList<TenantAdminDto>>> ListAdminsAsync(Guid tenantId, CancellationToken ct);
+    Task<Result<IReadOnlyList<TenantAdminDto>>> UnlockAdminAsync(Guid tenantId, Guid userId, CancellationToken ct);
+    Task<Result<TemporaryPasswordDto>> ResetAdminPasswordAsync(Guid tenantId, Guid userId, CancellationToken ct);
     Task<Result<TenantRowDto>> SetPlanAsync(Guid tenantId, SetPlanCommand command, CancellationToken ct);
     Task<Result<TenantRowDto>> SetSubscriptionAsync(Guid tenantId, SetSubscriptionCommand command, CancellationToken ct);
+    Task<Result<TenantRowDto>> SetCompanyLimitAsync(Guid tenantId, SetCompanyLimitCommand command, CancellationToken ct);
 
     Task<Result<IReadOnlyList<AnnouncementDto>>> ListAnnouncementsAsync(CancellationToken ct);
     Task<Result<AnnouncementDto>> CreateAnnouncementAsync(CreateAnnouncementCommand command, CancellationToken ct);
@@ -252,6 +309,15 @@ public sealed class RecordPaymentValidator : AbstractValidator<RecordPaymentComm
         RuleFor(x => x.Method).IsInEnum();
         RuleFor(x => x.Reference).MaximumLength(TenantPayment.MaxReferenceLength);
         RuleFor(x => x.Notes).MaximumLength(TenantPayment.MaxNotesLength);
+    }
+}
+
+public sealed class RecordChargeValidator : AbstractValidator<RecordChargeCommand>
+{
+    public RecordChargeValidator()
+    {
+        RuleFor(x => x.Concept).NotEmpty().MaximumLength(TenantCharge.MaxConceptLength);
+        RuleFor(x => x.Amount).GreaterThan(0).LessThanOrEqualTo(Tenant.MaxBillingAmount).PrecisionScale(12, 2, true);
     }
 }
 

@@ -43,13 +43,41 @@ public class PlatformCommerceTests
     }
 
     [Fact]
+    public void Cargos_adicionales_suman_desde_su_fecha_y_los_anulados_no()
+    {
+        // Venta del sistema en 10 000 y suscripción mensual de 1 000 (ene, feb, mar al 10 de marzo).
+        var tenant = NewTenant();
+        var history = new[] { tenant.RecordInitialBilling(null, Created) };
+        var now = new DateTimeOffset(2026, 3, 10, 0, 0, 0, TimeSpan.Zero);
+        var sale = TenantCharge.Create(tenant.Id, "Venta del sistema", 10_000, new DateOnly(2026, 1, 1), null, now).Value;
+        var future = TenantCharge.Create(tenant.Id, "Capacitación", 3_000, new DateOnly(2026, 4, 1), null, now).Value;
+        var voided = TenantCharge.Create(tenant.Id, "Duplicado", 500, new DateOnly(2026, 2, 1), null, now).Value;
+        Assert.True(voided.Void("Capturado dos veces", null, now).IsSuccess);
+        var paid = TenantPayment.Create(tenant.Id, 12_000, new DateOnly(2026, 2, 5), PaymentMethod.Transfer, null, "Venta + enero", null, now).Value;
+
+        var statement = BillingLedger.Statement(history, [paid], tenant, new DateOnly(2026, 3, 10), null, [sale, future, voided]);
+
+        Assert.Equal((13_000m, 12_000m, 1_000m), (statement.Expected, statement.Paid, statement.Balance));
+    }
+
+    [Theory]
+    [InlineData("", 100)]
+    [InlineData("Venta", 0)]
+    [InlineData("Venta", 10.555)]
+    public void Cargo_exige_concepto_y_monto_valido(string concept, double amount)
+    {
+        var tenant = NewTenant();
+        Assert.True(TenantCharge.Create(tenant.Id, concept, (decimal)amount, new DateOnly(2026, 1, 1), null, Created).IsFailure);
+    }
+
+    [Fact]
     public void Sin_historial_usa_el_esquema_vigente_y_el_pago_unico_cuenta_una_vez()
     {
         var tenant = NewTenant(BillingCycle.Lifetime, 50_000);
 
         var charges = BillingLedger.ExpectedCharges([], tenant, new DateOnly(2027, 6, 1));
 
-        Assert.Equal(new ExpectedCharge(new DateOnly(2026, 1, 1), 50_000, BillingCycle.Lifetime), Assert.Single(charges));
+        Assert.Equal(new ExpectedCharge(new DateOnly(2026, 1, 1), 50_000, BillingCycle.Lifetime, 1, 50_000), Assert.Single(charges));
     }
 
     [Theory]

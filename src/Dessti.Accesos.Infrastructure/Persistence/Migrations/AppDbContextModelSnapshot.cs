@@ -1271,6 +1271,684 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                     b.ToTable("work_sites", (string)null);
                 });
 
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.ChecklistTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("DoneAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("done_at_utc");
+
+                    b.Property<Guid?>("DoneByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("done_by_user_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer")
+                        .HasColumnName("order");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_tasks");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_checklist_tasks_employee_id");
+
+                    b.HasIndex("TenantId", "EmployeeId", "Kind")
+                        .HasDatabaseName("ix_checklist_tasks_tenant_id_employee_id_kind");
+
+                    b.ToTable("checklist_tasks", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.CommunicationRead", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CommunicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("communication_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ReadAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at_utc");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_communication_reads");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_communication_reads_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_communication_reads_tenant_id");
+
+                    b.HasIndex("CommunicationId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_communication_reads_communication_id_employee_id");
+
+                    b.ToTable("communication_reads", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.EmployeeDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("file_name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("notes");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.Property<DateTimeOffset>("UploadedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at_utc");
+
+                    b.Property<Guid?>("UploadedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_employee_documents");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_employee_documents_employee_id");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_employee_documents_tenant_id_employee_id");
+
+                    b.HasIndex("TenantId", "ExpiresOn")
+                        .HasDatabaseName("ix_employee_documents_tenant_id_expires_on");
+
+                    b.ToTable("employee_documents", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_employee_documents_size", "octet_length(content) <= 5242880");
+                        });
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.EmployeeMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("comment");
+
+                    b.Property<DateOnly>("EffectiveOn")
+                        .HasColumnType("date")
+                        .HasColumnName("effective_on");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("FromValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("from_value");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at_utc");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_user_id");
+
+                    b.Property<bool?>("Rehireable")
+                        .HasColumnType("boolean")
+                        .HasColumnName("rehireable");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("ToValue")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("to_value");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_employee_movements");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_employee_movements_employee_id");
+
+                    b.HasIndex("TenantId", "EmployeeId", "EffectiveOn")
+                        .HasDatabaseName("ix_employee_movements_tenant_id_employee_id_effective_on");
+
+                    b.ToTable("employee_movements", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.EmployeeProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("address");
+
+                    b.Property<string>("BloodType")
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("blood_type");
+
+                    b.Property<string>("Contract")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("contract");
+
+                    b.Property<DateOnly?>("ContractEndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("contract_ends_on");
+
+                    b.Property<string>("Curp")
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)")
+                        .HasColumnName("curp");
+
+                    b.Property<string>("EmergencyName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("emergency_name");
+
+                    b.Property<string>("EmergencyPhone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("emergency_phone");
+
+                    b.Property<string>("EmergencyRelation")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("emergency_relation");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Gender")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("gender");
+
+                    b.Property<string>("MaritalStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("marital_status");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Nss")
+                        .HasMaxLength(11)
+                        .HasColumnType("character varying(11)")
+                        .HasColumnName("nss");
+
+                    b.Property<string>("PersonalEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("personal_email");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("Rfc")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("rfc");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_employee_profiles");
+
+                    b.HasIndex("EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_employee_profiles_employee_id");
+
+                    b.HasIndex("TenantId", "Curp")
+                        .HasDatabaseName("ix_employee_profiles_tenant_id_curp");
+
+                    b.ToTable("employee_profiles", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.HrCommunication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("archived_at_utc");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("body");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<DateTimeOffset>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at_utc");
+
+                    b.Property<bool>("RequiresAcknowledgement")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_acknowledgement");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_hr_communications");
+
+                    b.HasIndex("TenantId", "PublishedAtUtc")
+                        .HasDatabaseName("ix_hr_communications_tenant_id_published_at_utc");
+
+                    b.ToTable("hr_communications", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.IneVerification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("BackDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("back_document_id");
+
+                    b.Property<DateTimeOffset>("CapturedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("captured_at_utc");
+
+                    b.Property<string>("ChecksJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("checks_json");
+
+                    b.Property<string>("Cic")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("cic");
+
+                    b.Property<string>("CitizenId")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("citizen_id");
+
+                    b.Property<string>("Curp")
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)")
+                        .HasColumnName("curp");
+
+                    b.Property<string>("ElectorKey")
+                        .HasMaxLength(18)
+                        .HasColumnType("character varying(18)")
+                        .HasColumnName("elector_key");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid?>("FrontDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("front_document_id");
+
+                    b.Property<string>("FullName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("full_name");
+
+                    b.Property<bool>("MrzRead")
+                        .HasColumnType("boolean")
+                        .HasColumnName("mrz_read");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at_utc");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by_user_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int?>("ValidUntilYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("valid_until_year");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ine_verifications");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_ine_verifications_employee_id");
+
+                    b.HasIndex("TenantId", "Curp")
+                        .HasDatabaseName("ix_ine_verifications_tenant_id_curp");
+
+                    b.HasIndex("TenantId", "ElectorKey")
+                        .HasDatabaseName("ix_ine_verifications_tenant_id_elector_key");
+
+                    b.HasIndex("TenantId", "EmployeeId", "CapturedAtUtc")
+                        .HasDatabaseName("ix_ine_verifications_tenant_id_employee_id_captured_at_utc");
+
+                    b.ToTable("ine_verifications", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.Nom035Response", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Answers")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("answers");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("FinalLevel")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("final_level");
+
+                    b.Property<int>("FinalScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("final_score");
+
+                    b.Property<bool>("IsSupervisor")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_supervisor");
+
+                    b.Property<bool>("RequiresClinical")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_clinical");
+
+                    b.Property<bool>("ServesCustomers")
+                        .HasColumnType("boolean")
+                        .HasColumnName("serves_customers");
+
+                    b.Property<DateTimeOffset>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at_utc");
+
+                    b.Property<Guid>("SurveyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("survey_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nom035_responses");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_nom035_responses_employee_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_nom035_responses_tenant_id");
+
+                    b.HasIndex("SurveyId", "EmployeeId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_nom035_responses_survey_id_employee_id");
+
+                    b.ToTable("nom035_responses", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.Nom035Survey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateOnly?>("EndsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("ends_on");
+
+                    b.Property<string>("Guide")
+                        .IsRequired()
+                        .HasMaxLength(5)
+                        .HasColumnType("character varying(5)")
+                        .HasColumnName("guide");
+
+                    b.Property<DateOnly>("StartsOn")
+                        .HasColumnType("date")
+                        .HasColumnName("starts_on");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_nom035_surveys");
+
+                    b.HasIndex("TenantId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_nom035_surveys_tenant_id_created_at_utc");
+
+                    b.ToTable("nom035_surveys", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.TrainingRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Area")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("area");
+
+                    b.Property<DateOnly>("CompletedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("completed_on");
+
+                    b.Property<string>("Course")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("course");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date")
+                        .HasColumnName("expires_on");
+
+                    b.Property<bool>("HasDc3")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_dc3");
+
+                    b.Property<int>("Hours")
+                        .HasColumnType("integer")
+                        .HasColumnName("hours");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("provider");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at_utc");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_records");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_training_records_employee_id");
+
+                    b.HasIndex("TenantId", "EmployeeId")
+                        .HasDatabaseName("ix_training_records_tenant_id_employee_id");
+
+                    b.ToTable("training_records", (string)null);
+                });
+
             modelBuilder.Entity("Dessti.Accesos.Domain.Notifications.PushDevice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1497,9 +2175,24 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<bool>("IsGroup")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_group");
+
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("legal_name");
+
                     b.Property<DateTimeOffset?>("LogoUpdatedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("logo_updated_at_utc");
+
+                    b.Property<int?>("MaxCompanies")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_companies");
 
                     b.Property<int>("MaxGpsAccuracyMeters")
                         .HasColumnType("integer")
@@ -1510,6 +2203,10 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
+
+                    b.Property<Guid?>("ParentTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_tenant_id");
 
                     b.Property<string>("PasswordEmailText")
                         .HasMaxLength(1000)
@@ -1525,6 +2222,11 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                     b.Property<bool>("RequireApprovedDevices")
                         .HasColumnType("boolean")
                         .HasColumnName("require_approved_devices");
+
+                    b.Property<string>("Rfc")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("rfc");
 
                     b.Property<bool>("SendCheckInReminders")
                         .HasColumnType("boolean")
@@ -1559,7 +2261,69 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                     b.HasIndex("IsActive")
                         .HasDatabaseName("ix_tenants_is_active");
 
+                    b.HasIndex("ParentTenantId")
+                        .HasDatabaseName("ix_tenants_parent_tenant_id");
+
                     b.ToTable("tenants", (string)null);
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Tenants.TenantCharge", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateOnly>("ChargedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("charged_on");
+
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("concept");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at_utc");
+
+                    b.Property<Guid?>("RecordedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recorded_by_user_id");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("void_reason");
+
+                    b.Property<DateTimeOffset?>("VoidedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("voided_at_utc");
+
+                    b.Property<Guid?>("VoidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("voided_by_user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tenant_charges");
+
+                    b.HasIndex("TenantId", "ChargedOn")
+                        .HasDatabaseName("ix_tenant_charges_tenant_id_charged_on");
+
+                    b.ToTable("tenant_charges", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tenant_charges_amount", "amount > 0");
+                        });
                 });
 
             modelBuilder.Entity("Dessti.Accesos.Domain.Tenants.TenantLogo", b =>
@@ -1671,6 +2435,10 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("integer")
                         .HasColumnName("access_failed_count");
+
+                    b.Property<Guid?>("ActiveTenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("active_tenant_id");
 
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -2375,6 +3143,176 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_work_sites_tenants_tenant_id");
                 });
 
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.ChecklistTask", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_tasks_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_tasks_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.CommunicationRead", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Hr.HrCommunication", null)
+                        .WithMany()
+                        .HasForeignKey("CommunicationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_communication_reads_hr_communications_communication_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_communication_reads_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_communication_reads_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.EmployeeDocument", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_documents_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_documents_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.EmployeeMovement", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_movements_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_movements_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.EmployeeProfile", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithOne()
+                        .HasForeignKey("Dessti.Accesos.Domain.Hr.EmployeeProfile", "EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_profiles_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_employee_profiles_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.HrCommunication", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_hr_communications_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.IneVerification", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ine_verifications_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_ine_verifications_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.Nom035Response", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nom035_responses_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Hr.Nom035Survey", null)
+                        .WithMany()
+                        .HasForeignKey("SurveyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_nom035_responses_nom035surveys_survey_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_nom035_responses_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.Nom035Survey", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_nom035_surveys_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Hr.TrainingRecord", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Employees.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_training_records_employees_employee_id");
+
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_training_records_tenants_tenant_id");
+                });
+
             modelBuilder.Entity("Dessti.Accesos.Domain.Notifications.PushDevice", b =>
                 {
                     b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
@@ -2402,6 +3340,25 @@ namespace Dessti.Accesos.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_billing_changes_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Tenants.Tenant", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("ParentTenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_tenants_tenants_parent_tenant_id");
+                });
+
+            modelBuilder.Entity("Dessti.Accesos.Domain.Tenants.TenantCharge", b =>
+                {
+                    b.HasOne("Dessti.Accesos.Domain.Tenants.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_tenant_charges_tenants_tenant_id");
                 });
 
             modelBuilder.Entity("Dessti.Accesos.Domain.Tenants.TenantLogo", b =>

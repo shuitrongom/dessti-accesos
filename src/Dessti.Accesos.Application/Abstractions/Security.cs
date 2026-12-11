@@ -7,6 +7,9 @@ public static class Roles
     /// <summary>Operador de la plataforma: administra empresas y cuotas. No pertenece a ninguna empresa.</summary>
     public const string SuperAdmin = "SuperAdmin";
 
+    /// <summary>Administrador de un grupo de empresas: crea empresas del grupo, entra a cada una y ve tableros consolidados.</summary>
+    public const string GroupAdmin = "GroupAdmin";
+
     public const string Admin = "Admin";
     public const string Supervisor = "Supervisor";
     public const string Employee = "Employee";
@@ -111,6 +114,12 @@ public interface IAuthService
 
     /// <summary>Levanta el bloqueo por intentos fallidos sin cambiar la contraseña.</summary>
     Task<Result> UnlockEmployeeAsync(Guid employeeId, CancellationToken ct);
+
+    /// <summary>Como <see cref="SetTemporaryPasswordAsync"/> pero por cuenta (super administrador con administradores de empresa).</summary>
+    Task<Result> SetTemporaryPasswordForUserAsync(Guid userId, string temporaryPassword, CancellationToken ct);
+
+    /// <summary>Administrador de grupo: entra a una empresa de su grupo (o vuelve a la vista del grupo con null) y recibe una sesión nueva.</summary>
+    Task<Result<TokenPair>> SwitchCompanyAsync(Guid userId, Guid? tenantId, string? ipAddress, CancellationToken ct);
 }
 
 /// <param name="Role">Rol efectivo de mayor jerarquía: Admin, Supervisor o Employee.</param>

@@ -35,6 +35,9 @@ const KiosksPage = lazy(() => import('./pages/KiosksPage').then((m) => ({ defaul
 const KioskDisplayPage = lazy(() => import('./pages/KioskDisplayPage').then((m) => ({ default: m.KioskDisplayPage })))
 const KioskCheckPage = lazy(() => import('./pages/KioskCheckPage').then((m) => ({ default: m.KioskCheckPage })))
 const AuditPage = lazy(() => import('./pages/AuditPage').then((m) => ({ default: m.AuditPage })))
+const GroupPage = lazy(() => import('./pages/GroupPage').then((m) => ({ default: m.GroupPage })))
+const HrPage = lazy(() => import('./pages/HrPage').then((m) => ({ default: m.HrPage })))
+const MySpacePage = lazy(() => import('./pages/MySpacePage').then((m) => ({ default: m.MySpacePage })))
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<Spinner />}>{children}</Suspense>
@@ -42,8 +45,14 @@ function Lazy({ children }: { children: React.ReactNode }) {
 
 /** El super administrador no tiene datos operativos de empresa: su inicio es el panel de la plataforma. */
 function Home() {
-  const { hasRole } = useAuth()
-  return hasRole('SuperAdmin') ? <Navigate to="/plataforma" replace /> : <DashboardPage />
+  const { hasRole, user } = useAuth()
+  if (hasRole('SuperAdmin')) return <Navigate to="/plataforma" replace />
+  // Administrador de grupo: al abrir la sesión cae en el panel del grupo; después puede usar el Inicio de su propia operación.
+  if (user?.isGroupMode && !sessionStorage.getItem('dessti:group-landed')) {
+    sessionStorage.setItem('dessti:group-landed', '1')
+    return <Navigate to="/grupo" replace />
+  }
+  return <DashboardPage />
 }
 
 export function App() {
@@ -69,11 +78,16 @@ export function App() {
             <Route path="plataforma/ajustes" element={<Lazy><PlatformSettingsPage /></Lazy>} />
           </Route>
 
+          <Route element={<RequireRole roles={['GroupAdmin']} />}>
+            <Route path="grupo" element={<Lazy><GroupPage /></Lazy>} />
+          </Route>
+
           <Route element={<RequireRole roles={['Admin', 'Supervisor', 'Employee']} />}>
             <Route path="asistencia" element={<Lazy><AttendancePage /></Lazy>} />
             <Route path="accesos" element={<Lazy><AccessHistoryPage /></Lazy>} />
             <Route path="incidencias" element={<Lazy><IncidencesPage /></Lazy>} />
             <Route path="checar" element={<Lazy><KioskCheckPage /></Lazy>} />
+            <Route path="mi-espacio" element={<Lazy><MySpacePage /></Lazy>} />
           </Route>
 
           <Route element={<RequireRole roles={['Admin', 'Supervisor']} />}>
@@ -96,6 +110,7 @@ export function App() {
             <Route path="carga-masiva" element={<Lazy><ImportPage /></Lazy>} />
             <Route path="kioscos" element={<Lazy><KiosksPage /></Lazy>} />
             <Route path="auditoria" element={<Lazy><AuditPage /></Lazy>} />
+            <Route path="rh" element={<Lazy><HrPage /></Lazy>} />
           </Route>
 
           <Route

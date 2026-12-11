@@ -109,7 +109,8 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("SuperAdmin", p => p.RequireRole(Roles.SuperAdmin).RequireAssertion(NoPendingPasswordChange))
     .AddPolicy("TenantUser", p => p.RequireClaim(AppClaims.TenantId).RequireAssertion(NoPendingPasswordChange))
     .AddPolicy("Manager", p => p.RequireRole(Roles.Admin, Roles.Supervisor))
-    .AddPolicy("AdminOnly", p => p.RequireRole(Roles.Admin));
+    .AddPolicy("AdminOnly", p => p.RequireRole(Roles.Admin))
+    .AddPolicy("GroupAdmin", p => p.RequireRole(Roles.GroupAdmin).RequireAssertion(NoPendingPasswordChange));
 
 // Límite de peticiones: general por IP y más estricto para login/refresh (fuerza bruta).
 builder.Services.AddRateLimiter(options =>
@@ -222,6 +223,8 @@ app.MapAuth();
 app.MapBusiness();
 
 app.MapPlatform();
+app.MapGroups();
+app.MapHr();
 app.MapGeo();
 app.MapHub<Dessti.Accesos.Api.Realtime.AttendanceHub>(Dessti.Accesos.Api.Realtime.AttendanceHub.Path);
 
@@ -247,6 +250,10 @@ app.MapGet("/api/me", async (
         mustChangePassword = user.HasClaim(AppClaims.PasswordChangeRequired, "1"),
         email = user.FindFirstValue("email"),
         roles = user.FindAll("role").Select(c => c.Value),
+        // Administrador de grupo: groupId es su grupo; isGroupMode indica que está en la vista del grupo (no dentro de una empresa).
+        groupId = user.FindFirstValue(AppClaims.GroupId),
+        isGroupMode = user.FindFirstValue(AppClaims.GroupId) is { } gid && Guid.TryParse(gid, out var g) && g == current.TenantId,
+        legalName = tenant?.LegalName,
     });
 }).WithTags("Autenticación");
 

@@ -7,7 +7,7 @@ export type IncidenceType = 'MissedPunch' | 'Permission' | 'Vacation' | 'SickLea
 export type IncidenceStatus = 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'
 export type Weekday = 'Sunday' | 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
 
-export type Role = 'SuperAdmin' | 'Admin' | 'Supervisor' | 'Employee'
+export type Role = 'SuperAdmin' | 'GroupAdmin' | 'Admin' | 'Supervisor' | 'Employee'
 
 export type BillingCycle = 'Monthly' | 'Quarterly' | 'Semiannual' | 'Annual' | 'Lifetime'
 
@@ -23,6 +23,55 @@ export interface Me {
   mustChangePassword: boolean
   /** Versión de la foto de perfil (cambia al subir otra); null si no tiene. */
   photoVersion?: string | null
+  /** Administrador de grupo: id de su grupo. */
+  groupId?: string | null
+  /** Está en la vista del grupo (no dentro de una de sus empresas). */
+  isGroupMode?: boolean
+  legalName?: string | null
+}
+
+export interface GroupCompany {
+  id: string
+  name: string
+  legalName: string | null
+  rfc: string | null
+  timeZoneId: string
+  isActive: boolean
+  primaryColor: string
+  accentColor: string
+  hasLogo: boolean
+  activeEmployees: number
+  sites: number
+  onTimeToday: number
+  lateToday: number
+  absentToday: number
+  pendingToday: number
+  events7Days: number
+  pendingIncidences: number
+  lastEventUtc: string | null
+  createdAtUtc: string
+  /** Solo en la respuesta de alta con administrador: contraseña temporal (se muestra una vez). */
+  temporaryPassword?: string | null
+  adminEmail?: string | null
+}
+
+export interface GroupOverview {
+  groupId: string
+  groupName: string
+  companies: number
+  activeCompanies: number
+  activeEmployees: number
+  onTimeToday: number
+  lateToday: number
+  absentToday: number
+  events7Days: number
+  pendingIncidences: number
+  subscriptionEndsOn: string | null
+  subscriptionState: SubscriptionState
+  subscriptionDaysLeft: number | null
+  companyList: GroupCompany[]
+  /** Límite de empresas del grupo (null = sin límite). */
+  maxCompanies?: number | null
 }
 
 export interface AuthResponse {
@@ -231,6 +280,8 @@ export interface CreateIncidenceInput {
   punchKind: AccessKind | null
   punchTime: string | null
   minutes: number | null
+  /** Solo administradores: registra y aprueba en un paso (asignación directa). */
+  approveNow?: boolean
 }
 
 export interface VacationBalance {
@@ -575,6 +626,16 @@ export interface TenantRow {
   subscriptionState: SubscriptionState
   /** Días que faltan para vencer (negativo: ya venció). */
   subscriptionDaysLeft: number | null
+  /** Grupo de empresas: paga el grupo y sus empresas se administran desde el panel del grupo. */
+  isGroup?: boolean
+  /** Empresas dentro del grupo. */
+  companies?: number
+  /** Grupo: límite de empresas (null = sin límite). */
+  maxCompanies?: number | null
+  /** Grupo: empresas que se cobrarían hoy (activas). */
+  billableCompanies?: number
+  /** Importe del periodo: en un grupo, precio por empresa × empresas cobrables. */
+  periodAmount?: number
 }
 
 export type SubscriptionState = 'Unlimited' | 'Active' | 'Grace' | 'Expired'
@@ -641,8 +702,35 @@ export interface TenantStatement {
   /** Positivo: lo que debe. Negativo: saldo a favor. */
   balance: number
   nextChargeDate: string | null
-  charges: { date: string; amount: number; cycle: BillingCycle }[]
+  /** En un grupo, units = empresas cobradas en ese corte y unitPrice = precio por empresa. */
+  charges: { date: string; amount: number; cycle: BillingCycle; units?: number; unitPrice?: number }[]
   payments: Payment[]
+  /** Cargos adicionales con concepto (venta del sistema, implementación…). */
+  extraCharges: ExtraCharge[]
+}
+
+export interface ExtraCharge {
+  id: string
+  concept: string
+  amount: number
+  chargedOn: string
+  recordedBy: string | null
+  recordedAtUtc: string
+  isVoided: boolean
+  voidReason: string | null
+}
+
+export interface TenantAdmin {
+  userId: string
+  email: string
+  tenantId: string
+  tenantName: string
+  isGroupAdmin: boolean
+  isActive: boolean
+  isLockedOut: boolean
+  lockedUntilUtc: string | null
+  failedAttempts: number
+  mustChangePassword: boolean
 }
 
 export interface RecordPaymentInput {
@@ -760,6 +848,8 @@ export interface CreateTenantInput {
   billingStartDate: string | null
   adminEmail: string
   adminPassword: string
+  isGroup?: boolean
+  maxCompanies?: number | null
 }
 
 export interface ChangeBillingInput {

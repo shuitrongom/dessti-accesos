@@ -27,6 +27,12 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(x => x.BillingCycle).HasConversion<string>().HasMaxLength(20).IsRequired();
         b.Property(x => x.BillingAmount).HasPrecision(12, 2);
         b.Property(x => x.SubscriptionEndsOn);
+        b.Property(x => x.IsGroup).HasDefaultValue(false);
+        b.Property(x => x.MaxCompanies);
+        b.Property(x => x.LegalName).HasMaxLength(Tenant.MaxLegalNameLength);
+        b.Property(x => x.Rfc).HasMaxLength(13);
+        b.HasIndex(x => x.ParentTenantId);
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.ParentTenantId).OnDelete(DeleteBehavior.Restrict);
         b.Ignore(x => x.MonthlyEquivalent);
         b.Ignore(x => x.HasLogo);
         b.HasIndex(x => x.IsActive);
@@ -74,6 +80,21 @@ internal sealed class TenantPaymentConfiguration : IEntityTypeConfiguration<Tena
         b.Property(x => x.VoidReason).HasMaxLength(TenantPayment.MaxNotesLength);
         b.Ignore(x => x.IsVoided);
         b.HasIndex(x => new { x.TenantId, x.PaidOn });
+        b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class TenantChargeConfiguration : IEntityTypeConfiguration<TenantCharge>
+{
+    public void Configure(EntityTypeBuilder<TenantCharge> b)
+    {
+        b.ToTable("tenant_charges", t => t.HasCheckConstraint("ck_tenant_charges_amount", "amount > 0"));
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Amount).HasPrecision(12, 2);
+        b.Property(x => x.Concept).HasMaxLength(TenantCharge.MaxConceptLength).IsRequired();
+        b.Property(x => x.VoidReason).HasMaxLength(TenantPayment.MaxNotesLength);
+        b.Ignore(x => x.IsVoided);
+        b.HasIndex(x => new { x.TenantId, x.ChargedOn });
         b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
     }
 }

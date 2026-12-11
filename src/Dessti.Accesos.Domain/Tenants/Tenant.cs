@@ -140,6 +140,96 @@ public sealed class Tenant : Entity
         return Result.Success();
     }
 
+    public const int MaxLegalNameLength = 200;
+
+    /// <summary>
+    /// Grupo de empresas: cuenta comercial que paga y agrupa varias empresas aisladas. No tiene empleados propios;
+    /// su administrador entra a cada empresa del grupo y ve tableros consolidados.
+    /// </summary>
+    public bool IsGroup { get; private set; }
+
+    /// <summary>Grupo al que pertenece esta empresa (null = empresa independiente o el propio grupo).</summary>
+    public Guid? ParentTenantId { get; private set; }
+
+    /// <summary>Razón social de la empresa.</summary>
+    public string? LegalName { get; private set; }
+
+    /// <summary>RFC de la empresa (persona moral 12 caracteres, física 13).</summary>
+    public string? Rfc { get; private set; }
+
+    /// <summary>Convierte una empresa recién creada en grupo (solo al darla de alta).</summary>
+    public void MarkAsGroup() => IsGroup = true;
+
+    public const int MaxCompaniesLimit = 10_000;
+
+    /// <summary>Grupo: cuántas empresas puede dar de alta su administrador; null = sin límite.</summary>
+    public int? MaxCompanies { get; private set; }
+
+    public Result SetMaxCompanies(int? limit)
+    {
+        if (limit is < 1 or > MaxCompaniesLimit)
+        {
+            return new Error("tenant.max_companies_invalid", $"El límite de empresas debe estar entre 1 y {MaxCompaniesLimit:N0}, o quedar sin límite.");
+        }
+
+        MaxCompanies = limit;
+        return Result.Success();
+    }
+
+    /// <summary>Verifica que el grupo admita una empresa más (las suspendidas también cuentan: siguen dadas de alta).</summary>
+    public Result CanAddCompany(int currentCompanies) =>
+        MaxCompanies is { } limit && currentCompanies >= limit
+            ? Error.Conflict("group.company_limit_reached", $"Tu grupo permite {limit} empresas y ya las tienes todas. Pide a Dess-TI ampliar el límite.")
+            : Result.Success();
+
+    /// <summary>
+    /// Importe de un cobro. En un grupo, el monto del esquema es el precio por empresa y se multiplica por las empresas
+    /// cobrables en esa fecha; en una empresa independiente es el monto tal cual.
+    /// </summary>
+    public decimal ChargeAmount(decimal schemeAmount, int billableCompanies) => IsGroup ? schemeAmount * billableCompanies : schemeAmount;
+
+    /// <summary>
+    /// Empresa dentro de un grupo. Su cobro es cero: paga el grupo, y la suscripción y suspensión del grupo la alcanzan.
+    /// </summary>
+    public static Result<Tenant> CreateCompany(Tenant group, string name, string timeZoneId, string? legalName, string? rfc, DateTimeOffset nowUtc)
+    {
+        if (!group.IsGroup)
+        {
+            return new Error("tenant.not_group", "La cuenta no es un grupo de empresas.");
+        }
+
+        var created = Create(name, timeZoneId, nowUtc, BillingCycle.Lifetime, 0);
+        if (created.IsFailure)
+        {
+            return created;
+        }
+
+        var company = created.Value;
+        company.ParentTenantId = group.Id;
+        var fiscal = company.SetFiscalData(legalName, rfc);
+        return fiscal.IsFailure ? fiscal.Error! : company;
+    }
+
+    /// <summary>Razón social y RFC (opcionales). El RFC se valida por formato: 3-4 letras, fecha AAMMDD y homoclave.</summary>
+    public Result SetFiscalData(string? legalName, string? rfc)
+    {
+        var name = string.IsNullOrWhiteSpace(legalName) ? null : legalName.Trim();
+        if (name is { Length: > MaxLegalNameLength })
+        {
+            return new Error("tenant.legal_name_too_long", $"La razón social admite como máximo {MaxLegalNameLength} caracteres.");
+        }
+
+        var code = string.IsNullOrWhiteSpace(rfc) ? null : rfc.Trim().ToUpperInvariant();
+        if (code is not null && !System.Text.RegularExpressions.Regex.IsMatch(code, "^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$"))
+        {
+            return new Error("tenant.rfc_invalid", "El RFC no tiene un formato válido (por ejemplo ABC010203XY1).");
+        }
+
+        LegalName = name;
+        Rfc = code;
+        return Result.Success();
+    }
+
     public bool IsActive { get; private set; } = true;
     public DateTimeOffset CreatedAtUtc { get; private set; }
     public DateTimeOffset? SuspendedAtUtc { get; private set; }

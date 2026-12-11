@@ -31,6 +31,16 @@ public sealed class AppDbContext(
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private Guid? _tenantOverride;
 
+    public DbSet<Domain.Hr.EmployeeProfile> EmployeeProfiles => Set<Domain.Hr.EmployeeProfile>();
+    public DbSet<Domain.Hr.EmployeeDocument> EmployeeDocuments => Set<Domain.Hr.EmployeeDocument>();
+    public DbSet<Domain.Hr.EmployeeMovement> EmployeeMovements => Set<Domain.Hr.EmployeeMovement>();
+    public DbSet<Domain.Hr.ChecklistTask> ChecklistTasks => Set<Domain.Hr.ChecklistTask>();
+    public DbSet<Domain.Hr.TrainingRecord> TrainingRecords => Set<Domain.Hr.TrainingRecord>();
+    public DbSet<Domain.Hr.HrCommunication> HrCommunications => Set<Domain.Hr.HrCommunication>();
+    public DbSet<Domain.Hr.CommunicationRead> CommunicationReads => Set<Domain.Hr.CommunicationRead>();
+    public DbSet<Domain.Hr.Nom035Survey> Nom035Surveys => Set<Domain.Hr.Nom035Survey>();
+    public DbSet<Domain.Hr.IneVerification> IneVerifications => Set<Domain.Hr.IneVerification>();
+    public DbSet<Domain.Hr.Nom035Response> Nom035Responses => Set<Domain.Hr.Nom035Response>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantLogo> TenantLogos => Set<TenantLogo>();
     public DbSet<Employee> Employees => Set<Employee>();
@@ -54,6 +64,9 @@ public sealed class AppDbContext(
 
     /// <summary>Pagos recibidos de las empresas. Solo los consulta la plataforma.</summary>
     public DbSet<TenantPayment> TenantPayments => Set<TenantPayment>();
+
+    /// <summary>Cargos adicionales con concepto (venta, implementación…). Solo los consulta la plataforma.</summary>
+    public DbSet<TenantCharge> TenantCharges => Set<TenantCharge>();
 
     /// <summary>Anuncios de Dess-Ti. Las empresas solo los leen filtrados por destinatario y vigencia.</summary>
     public DbSet<Announcement> Announcements => Set<Announcement>();
@@ -186,6 +199,16 @@ public sealed class AppDbContext(
         builder.Entity<Kiosk>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<IntegritySeal>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
         builder.Entity<ReminderLog>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.EmployeeProfile>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.EmployeeDocument>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.EmployeeMovement>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.ChecklistTask>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.TrainingRecord>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.HrCommunication>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.CommunicationRead>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.Nom035Survey>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.IneVerification>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
+        builder.Entity<Domain.Hr.Nom035Response>().HasQueryFilter(e => e.TenantId == CurrentTenantId);
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

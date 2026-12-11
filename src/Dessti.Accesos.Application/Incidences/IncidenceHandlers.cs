@@ -40,7 +40,8 @@ public sealed record CreateIncidenceCommand(
     string Reason,
     AccessKind? PunchKind = null,
     TimeOnly? PunchTime = null,
-    int? Minutes = null);
+    int? Minutes = null,
+    bool ApproveNow = false);
 
 public sealed record IncidenceQuery(
     Guid? EmployeeId,
@@ -112,6 +113,12 @@ public sealed class IncidenceHandlers(
         if (!await scope.CanSeeAsync(target.Value, ct))
         {
             return Error.Forbidden("incidence.not_allowed", "No puedes registrar incidencias de ese empleado.");
+        }
+
+        // Asignación directa (por ejemplo, horas extra que da la administración): solo un administrador la aprueba al registrarla.
+        if (command.ApproveNow && !currentUser.IsInRole(Roles.Admin))
+        {
+            return Error.Forbidden("incidence.approve_now_forbidden", "Solo un administrador puede registrar y aprobar en un solo paso.");
         }
 
         var employee = await employees.GetAsync(target.Value, ct);
@@ -190,6 +197,12 @@ public sealed class IncidenceHandlers(
 
         incidences.Add(incidence);
         await unitOfWork.SaveChangesAsync(ct);
+
+        if (command.ApproveNow)
+        {
+            // Mismo camino que una aprobación normal: recalcula los días y deja quién y cuándo en el historial.
+            return await ApproveAsync(incidence.Id, "Asignada directamente por la administración.", ct);
+        }
 
         await NotifyReviewerAsync(employee, incidence, ct);
         return await ToDtoAsync(incidence, employee, ct);

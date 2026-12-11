@@ -15,6 +15,8 @@ interface AuthState {
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   /** Vuelve a leer los datos del usuario (por ejemplo, tras cambiar su foto). */
   reloadUser: () => Promise<void>
+  /** Administrador de grupo: entra a una empresa del grupo, o vuelve a la vista del grupo con null. */
+  switchCompany: (tenantId: string | null) => Promise<void>
   hasRole: (...roles: Role[]) => boolean
 }
 
@@ -115,6 +117,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(await api<Me>('/api/me'))
   }, [])
 
+  // Al cambiar de empresa se descarta todo lo cacheado: los datos de una empresa nunca se muestran en otra.
+  const switchCompany = useCallback(
+    async (tenantId: string | null) => {
+      const auth = await api<AuthResponse>('/api/auth/switch-company', { method: 'POST', body: { tenantId }, skipRefresh: true })
+      client.clear()
+      setAccessToken(auth.accessToken)
+      setUser(await api<Me>('/api/me'))
+    },
+    [client],
+  )
+
   const value = useMemo<AuthState>(
     () => ({
       status,
@@ -124,9 +137,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       changePassword,
       reloadUser,
+      switchCompany,
       hasRole: (...roles) => roles.some((role) => user?.roles.includes(role)),
     }),
-    [status, user, login, verifyTwoFactor, logout, changePassword, reloadUser],
+    [status, user, login, verifyTwoFactor, logout, changePassword, reloadUser, switchCompany],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

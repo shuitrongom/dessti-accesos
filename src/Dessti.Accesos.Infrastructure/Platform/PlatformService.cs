@@ -30,6 +30,7 @@ public sealed class PlatformOptions
 /// </summary>
 internal sealed class PlatformService(
     AppDbContext db,
+    Microsoft.AspNetCore.Identity.UserManager<Identity.AppUser> users,
     IAuthService auth,
     ICurrentUser currentUser,
     IOptions<PlatformOptions> options,
@@ -78,13 +79,14 @@ internal sealed class PlatformService(
         var active = tenants.Where(t => t.IsActive).ToList();
         var today = Today;
         var windowEnd = today.AddDays(UpcomingWindowDays);
+        var lifetimes = CompaniesByGroup(tenants);
 
-        var monthly = active.Sum(t => t.MonthlyEquivalent);
-        var lifetime = active.Where(t => t.BillingCycle == BillingCycle.Lifetime).Sum(t => t.BillingAmount);
+        var monthly = active.Sum(t => EffectiveMonthly(t, lifetimes, today));
+        var lifetime = active.Where(t => t.BillingCycle == BillingCycle.Lifetime).Sum(t => t.ChargeAmount(t.BillingAmount, Billable(t, lifetimes, today)));
 
         var upcoming = active
             .SelectMany(t => BillingCycles.ChargesBetween(t.BillingCycle, t.BillingStartDate, today, windowEnd)
-                .Select(date => new UpcomingChargeDto(t.Id, t.Name, date, t.BillingAmount, t.BillingCycle)))
+                .Select(date => new UpcomingChargeDto(t.Id, t.Name, date, t.ChargeAmount(t.BillingAmount, Billable(t, lifetimes, today)), t.BillingCycle)))
             .Where(c => c.Amount > 0)
             .OrderBy(c => c.Date)
             .ThenByDescending(c => c.Amount)
@@ -94,7 +96,7 @@ internal sealed class PlatformService(
             .Select(cycle =>
             {
                 var group = active.Where(t => t.BillingCycle == cycle).ToList();
-                return new CycleBreakdownDto(cycle, group.Count, group.Sum(t => t.MonthlyEquivalent));
+                return new CycleBreakdownDto(cycle, group.Count, group.Sum(t => EffectiveMonthly(t, lifetimes, today)));
             })
             .ToList();
 
@@ -107,7 +109,7 @@ internal sealed class PlatformService(
                 return new SignupMonthDto(
                     month.ToString("yyyy-MM", CultureInfo.InvariantCulture),
                     created.Count,
-                    created.Where(t => t.IsActive).Sum(t => t.MonthlyEquivalent));
+                    created.Where(t => t.IsActive).Sum(t => EffectiveMonthly(t, lifetimes, today)));
             })
             .ToList();
 
@@ -118,10 +120,12 @@ internal sealed class PlatformService(
             .SumAsync(p => (decimal?)p.Amount, ct) ?? 0m;
         var withBalance = statements.Values.Where(s => s.Balance > 0).ToList();
 
+        // Se cuentan cuentas comerciales (empresas independientes y grupos), no las empresas dentro de un grupo.
+        var accounts = tenants.Where(t => t.ParentTenantId is null).ToList();
         return new PlatformOverviewDto(
-            tenants.Count,
-            active.Count,
-            tenants.Count - active.Count,
+            accounts.Count,
+            accounts.Count(t => t.IsActive),
+            accounts.Count(t => !t.IsActive),
             monthly,
             monthly * 12,
             lifetime,
@@ -143,13 +147,23 @@ internal sealed class PlatformService(
             return Forbidden;
         }
 
-        var tenants = await db.Tenants.IgnoreQueryFilters().AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct);
+        // Solo cuentas comerciales: empresas independientes y grupos. Las empresas de un grupo se administran desde el grupo.
+        var all = await db.Tenants.IgnoreQueryFilters().AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct);
+        var tenants = all.Where(t => t.ParentTenantId is null).ToList();
+        var companiesByGroup = all.Where(t => t.ParentTenantId is not null).GroupBy(t => t.ParentTenantId!.Value).ToDictionary(g => g.Key, g => g.Select(t => t.Id).ToList());
+        var lifetimes = CompaniesByGroup(all);
+        var today = Today;
         var employees = await ActiveEmployeesByTenantAsync(ct);
         var admins = await AdminEmailsByTenantAsync(ct);
         var statements = await StatementsAsync(tenants, ct);
 
         IReadOnlyList<TenantRowDto> rows = tenants
-            .Select(t => ToRow(t, employees.GetValueOrDefault(t.Id), admins.GetValueOrDefault(t.Id), statements[t.Id].Balance))
+            .Select(t =>
+            {
+                var companies = companiesByGroup.GetValueOrDefault(t.Id) ?? [];
+                var people = employees.GetValueOrDefault(t.Id) + companies.Sum(id => employees.GetValueOrDefault(id));
+                return WithGroupBilling(ToRow(t, people, admins.GetValueOrDefault(t.Id), statements[t.Id].Balance), t, lifetimes, today) with { Companies = companies.Count };
+            })
             .ToList();
         return Result<IReadOnlyList<TenantRowDto>>.Success(rows);
     }
@@ -176,6 +190,16 @@ internal sealed class PlatformService(
         }
 
         var tenant = created.Value;
+        if (command.IsGroup)
+        {
+            tenant.MarkAsGroup();
+            var limit = tenant.SetMaxCompanies(command.MaxCompanies);
+            if (limit.IsFailure)
+            {
+                return limit.Error!;
+            }
+        }
+
         await db.AllowCrossTenantWritesAsync(ct);
 
         // Empresa, historial y administrador se crean en una sola transacción: o se crean todos o ninguno.
@@ -195,6 +219,18 @@ internal sealed class PlatformService(
                 await transaction.RollbackAsync(ct);
                 db.ChangeTracker.Clear();
                 return Result<TenantRowDto>.Failure(admin.Error!);
+            }
+
+            // Grupo: su administrador también administra el grupo (crea empresas y entra a cada una).
+            if (tenant.IsGroup && await users.FindByIdAsync(admin.Value.ToString()) is { } groupAdmin)
+            {
+                var added = await users.AddToRoleAsync(groupAdmin, Roles.GroupAdmin);
+                if (!added.Succeeded)
+                {
+                    await transaction.RollbackAsync(ct);
+                    db.ChangeTracker.Clear();
+                    return Result<TenantRowDto>.Failure(new Error("group.role_missing", "No existe el rol de administrador de grupo. Aplica el script de la versión."));
+                }
             }
 
             await transaction.CommitAsync(ct);
@@ -605,6 +641,237 @@ internal sealed class PlatformService(
         return tenant is null ? TenantNotFound : await StatementDtoAsync(tenant, ct);
     }
 
+    public async Task<Result<TenantStatementDto>> RecordChargeAsync(Guid tenantId, RecordChargeCommand command, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var tenant = await FindAsync(tenantId, ct);
+        if (tenant is null)
+        {
+            return TenantNotFound;
+        }
+
+        // Las empresas de un grupo no se cobran por separado: el cargo va al grupo.
+        if (tenant.ParentTenantId is not null)
+        {
+            return Error.Conflict("charge.company_in_group", "Esta empresa pertenece a un grupo: registra el cargo en el grupo.");
+        }
+
+        var now = clock.GetUtcNow();
+        var created = TenantCharge.Create(tenant.Id, command.Concept, command.Amount, command.ChargedOn, currentUser.UserId, now);
+        if (created.IsFailure)
+        {
+            return created.Error!;
+        }
+
+        await db.AllowCrossTenantWritesAsync(ct);
+        db.TenantCharges.Add(created.Value);
+        db.AuditEntries.Add(Audit(tenant.Id, "ChargeRecorded", $"Cargo de {Money(command.Amount)} del {command.ChargedOn:yyyy-MM-dd}: {created.Value.Concept}", now));
+        await db.SaveChangesAsync(ct);
+        return await StatementDtoAsync(tenant, ct);
+    }
+
+    public async Task<Result<TenantStatementDto>> VoidChargeAsync(Guid chargeId, VoidPaymentCommand command, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var charge = await db.TenantCharges.FirstOrDefaultAsync(c => c.Id == chargeId, ct);
+        if (charge is null)
+        {
+            return Error.NotFound("charge.not_found", "El cargo no existe.");
+        }
+
+        var now = clock.GetUtcNow();
+        var voided = charge.Void(command.Reason, currentUser.UserId, now);
+        if (voided.IsFailure)
+        {
+            return voided.Error!;
+        }
+
+        await db.AllowCrossTenantWritesAsync(ct);
+        db.AuditEntries.Add(Audit(charge.TenantId, "ChargeVoided", $"Anulado el cargo «{charge.Concept}» de {Money(charge.Amount)}: {charge.VoidReason}", now));
+        await db.SaveChangesAsync(ct);
+
+        var tenant = await FindAsync(charge.TenantId, ct);
+        return tenant is null ? TenantNotFound : await StatementDtoAsync(tenant, ct);
+    }
+
+    /* ───────────── Soporte a administradores ───────────── */
+
+    public async Task<Result<IReadOnlyList<TenantAdminDto>>> ListAdminsAsync(Guid tenantId, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var tenant = await FindAsync(tenantId, ct);
+        return tenant is null ? TenantNotFound : Result<IReadOnlyList<TenantAdminDto>>.Success(await AdminsOfAsync(tenant, ct));
+    }
+
+    public async Task<Result<IReadOnlyList<TenantAdminDto>>> UnlockAdminAsync(Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var tenant = await FindAsync(tenantId, ct);
+        if (tenant is null)
+        {
+            return TenantNotFound;
+        }
+
+        var user = await AdminAccountAsync(tenant, userId, ct);
+        if (user is null)
+        {
+            return AdminNotFound;
+        }
+
+        await db.AllowCrossTenantWritesAsync(ct);
+        await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user);
+        db.AuditEntries.Add(Audit(tenant.Id, "AdminUnlocked", $"Cuenta desbloqueada por soporte: {user.Email}", clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return Result<IReadOnlyList<TenantAdminDto>>.Success(await AdminsOfAsync(tenant, ct));
+    }
+
+    public async Task<Result<TemporaryPasswordDto>> ResetAdminPasswordAsync(Guid tenantId, Guid userId, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var tenant = await FindAsync(tenantId, ct);
+        if (tenant is null)
+        {
+            return TenantNotFound;
+        }
+
+        var user = await AdminAccountAsync(tenant, userId, ct);
+        if (user is null)
+        {
+            return AdminNotFound;
+        }
+
+        await db.AllowCrossTenantWritesAsync(ct);
+        var password = TemporaryPassword();
+        var set = await auth.SetTemporaryPasswordForUserAsync(user.Id, password, ct);
+        if (set.IsFailure)
+        {
+            return set.Error!;
+        }
+
+        db.AuditEntries.Add(Audit(tenant.Id, "AdminPasswordReset", $"Contraseña temporal asignada por soporte: {user.Email}", clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return new TemporaryPasswordDto(user.Email ?? string.Empty, password);
+    }
+
+    private static readonly Error AdminNotFound = Error.NotFound("admin.not_found", "El administrador no pertenece a esta cuenta.");
+
+    /// <summary>Empresas que abarca una cuenta: ella misma y, si es grupo, sus empresas.</summary>
+    private async Task<Dictionary<Guid, string>> AccountTenantsAsync(Tenant tenant, CancellationToken ct)
+    {
+        var names = new Dictionary<Guid, string> { [tenant.Id] = tenant.Name };
+        if (tenant.IsGroup)
+        {
+            var companies = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+                .Where(t => t.ParentTenantId == tenant.Id)
+                .Select(t => new { t.Id, t.Name })
+                .ToListAsync(ct);
+            foreach (var c in companies)
+            {
+                names[c.Id] = c.Name;
+            }
+        }
+
+        return names;
+    }
+
+    private async Task<IReadOnlyList<TenantAdminDto>> AdminsOfAsync(Tenant tenant, CancellationToken ct)
+    {
+        var names = await AccountTenantsAsync(tenant, ct);
+        var ids = names.Keys.ToList();
+        var rows = await (
+                from user in db.Users.AsNoTracking()
+                join userRole in db.UserRoles on user.Id equals userRole.UserId
+                join role in db.Roles on userRole.RoleId equals role.Id
+                where role.Name == Roles.Admin && user.TenantId != null && ids.Contains(user.TenantId.Value)
+                select user)
+            .ToListAsync(ct);
+        var groupAdminRoleId = await db.Roles.Where(r => r.Name == Roles.GroupAdmin).Select(r => r.Id).FirstOrDefaultAsync(ct);
+        var userIds = rows.Select(u => u.Id).ToList();
+        var groupAdmins = (await db.UserRoles.AsNoTracking().Where(ur => ur.RoleId == groupAdminRoleId && userIds.Contains(ur.UserId)).Select(ur => ur.UserId).ToListAsync(ct)).ToHashSet();
+        var now = clock.GetUtcNow();
+
+        return rows
+            .Select(u => new TenantAdminDto(
+                u.Id,
+                u.Email ?? string.Empty,
+                u.TenantId!.Value,
+                names.GetValueOrDefault(u.TenantId.Value, string.Empty),
+                groupAdmins.Contains(u.Id),
+                u.IsActive,
+                u.LockoutEnd is { } end && end > now,
+                u.LockoutEnd is { } until && until > now ? until : null,
+                u.AccessFailedCount,
+                u.MustChangePassword))
+            .OrderByDescending(a => a.TenantId == tenant.Id)
+            .ThenBy(a => a.TenantName, StringComparer.CurrentCulture)
+            .ThenBy(a => a.Email, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>Cuenta de administrador que pertenece a la empresa (o al grupo y sus empresas). Nunca el super administrador.</summary>
+    private async Task<Identity.AppUser?> AdminAccountAsync(Tenant tenant, Guid userId, CancellationToken ct)
+    {
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user?.TenantId is not { } userTenant)
+        {
+            return null;
+        }
+
+        var tenants = await AccountTenantsAsync(tenant, ct);
+        return tenants.ContainsKey(userTenant) && await users.IsInRoleAsync(user, Roles.Admin) ? user : null;
+    }
+
+    /// <summary>Contraseña temporal aleatoria de 16 caracteres con mayúscula, minúscula, número y símbolo (sin caracteres confusos).</summary>
+    private static string TemporaryPassword()
+    {
+        const string upper = "ABCDEFGHJKMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnpqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "!@#$%*?";
+        const string all = upper + lower + digits + symbols;
+        var chars = new List<char>
+        {
+            upper[System.Security.Cryptography.RandomNumberGenerator.GetInt32(upper.Length)],
+            lower[System.Security.Cryptography.RandomNumberGenerator.GetInt32(lower.Length)],
+            digits[System.Security.Cryptography.RandomNumberGenerator.GetInt32(digits.Length)],
+            symbols[System.Security.Cryptography.RandomNumberGenerator.GetInt32(symbols.Length)],
+        };
+        while (chars.Count < 16)
+        {
+            chars.Add(all[System.Security.Cryptography.RandomNumberGenerator.GetInt32(all.Length)]);
+        }
+
+        // Mezcla (Fisher-Yates) para que los obligatorios no queden siempre al inicio.
+        for (var i = chars.Count - 1; i > 0; i--)
+        {
+            var j = System.Security.Cryptography.RandomNumberGenerator.GetInt32(i + 1);
+            (chars[i], chars[j]) = (chars[j], chars[i]);
+        }
+
+        return new string(chars.ToArray());
+    }
+
     public async Task<Result<TenantRowDto>> SetPlanAsync(Guid tenantId, SetPlanCommand command, CancellationToken ct)
     {
         if (!await AuthorizeAsync(ct))
@@ -849,8 +1116,42 @@ internal sealed class PlatformService(
         var ids = tenants.Select(t => t.Id).ToList();
         var history = (await db.BillingChanges.AsNoTracking().Where(c => ids.Contains(c.TenantId)).ToListAsync(ct)).ToLookup(c => c.TenantId);
         var payments = (await db.TenantPayments.AsNoTracking().Where(p => ids.Contains(p.TenantId)).ToListAsync(ct)).ToLookup(p => p.TenantId);
-        return tenants.ToDictionary(t => t.Id, t => BillingLedger.Statement(history[t.Id], payments[t.Id], t, StatementDate(t)));
+        var extra = (await db.TenantCharges.AsNoTracking().Where(c => ids.Contains(c.TenantId)).ToListAsync(ct)).ToLookup(c => c.TenantId);
+        var lifetimes = await CompanyLifetimesAsync(tenants.Where(t => t.IsGroup).Select(t => t.Id).ToList(), ct);
+        return tenants.ToDictionary(t => t.Id, t => BillingLedger.Statement(history[t.Id], payments[t.Id], t, StatementDate(t), lifetimes.GetValueOrDefault(t.Id), extra[t.Id]));
     }
+
+    /// <summary>Empresas de cada grupo con su alta y suspensión, para calcular cuántas se cobran en cada corte.</summary>
+    private async Task<Dictionary<Guid, List<CompanyLifetime>>> CompanyLifetimesAsync(List<Guid> groupIds, CancellationToken ct)
+    {
+        if (groupIds.Count == 0)
+        {
+            return [];
+        }
+
+        var companies = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => t.ParentTenantId != null && groupIds.Contains(t.ParentTenantId.Value))
+            .ToListAsync(ct);
+        return CompaniesByGroup(companies);
+    }
+
+    private static Dictionary<Guid, List<CompanyLifetime>> CompaniesByGroup(IEnumerable<Tenant> tenants) =>
+        tenants
+            .Where(t => t.ParentTenantId is not null)
+            .GroupBy(t => t.ParentTenantId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(t => new CompanyLifetime(
+                    DateOnly.FromDateTime(t.CreatedAtUtc.UtcDateTime),
+                    !t.IsActive && t.SuspendedAtUtc is { } s ? DateOnly.FromDateTime(s.UtcDateTime) : null)).ToList());
+
+    /// <summary>Empresas que se cobrarían hoy (1 para una empresa independiente).</summary>
+    private static int Billable(Tenant t, Dictionary<Guid, List<CompanyLifetime>> lifetimes, DateOnly date) =>
+        t.IsGroup ? lifetimes.GetValueOrDefault(t.Id)?.Count(c => c.BillableOn(date)) ?? 0 : 1;
+
+    /// <summary>Ingreso mensual equivalente: en un grupo, precio por empresa × empresas cobrables hoy.</summary>
+    private static decimal EffectiveMonthly(Tenant t, Dictionary<Guid, List<CompanyLifetime>> lifetimes, DateOnly date) =>
+        t.IsGroup ? t.MonthlyEquivalent * Billable(t, lifetimes, date) : t.MonthlyEquivalent;
 
     private DateOnly StatementDate(Tenant tenant)
     {
@@ -870,9 +1171,15 @@ internal sealed class PlatformService(
             .Where(p => p.TenantId == tenant.Id)
             .OrderByDescending(p => p.PaidOn).ThenByDescending(p => p.RecordedAtUtc)
             .ToListAsync(ct);
-        var statement = BillingLedger.Statement(history, payments, tenant, StatementDate(tenant));
+        var extra = await db.TenantCharges.AsNoTracking()
+            .Where(c => c.TenantId == tenant.Id)
+            .OrderByDescending(c => c.ChargedOn).ThenByDescending(c => c.RecordedAtUtc)
+            .ToListAsync(ct);
+        var lifetimes = await CompanyLifetimesAsync(tenant.IsGroup ? [tenant.Id] : [], ct);
+        var statement = BillingLedger.Statement(history, payments, tenant, StatementDate(tenant), lifetimes.GetValueOrDefault(tenant.Id), extra);
 
-        var userIds = payments.Where(p => p.RecordedByUserId != null).Select(p => p.RecordedByUserId!.Value).Distinct().ToList();
+        var userIds = payments.Select(p => p.RecordedByUserId).Concat(extra.Select(c => c.RecordedByUserId))
+            .Where(id => id != null).Select(id => id!.Value).Distinct().ToList();
         var emails = await db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Email, ct);
 
         return new TenantStatementDto(
@@ -882,7 +1189,7 @@ internal sealed class PlatformService(
             statement.Paid,
             statement.Balance,
             tenant.IsActive ? tenant.NextChargeDate(Today) : null,
-            statement.Charges.OrderByDescending(c => c.Date).Select(c => new ExpectedChargeDto(c.Date, c.Amount, c.Cycle)).ToList(),
+            statement.Charges.OrderByDescending(c => c.Date).Select(c => new ExpectedChargeDto(c.Date, c.Amount, c.Cycle, c.Units, c.UnitPrice)).ToList(),
             payments.Select(p => new PaymentDto(
                 p.Id,
                 p.Amount,
@@ -894,7 +1201,18 @@ internal sealed class PlatformService(
                 p.RecordedAtUtc,
                 p.IsVoided,
                 p.VoidReason,
-                p.VoidedAtUtc)).ToList());
+                p.VoidedAtUtc)).ToList())
+        {
+            ExtraCharges = extra.Select(c => new ExtraChargeDto(
+                c.Id,
+                c.Concept,
+                c.Amount,
+                c.ChargedOn,
+                c.RecordedByUserId is { } id ? emails.GetValueOrDefault(id) : null,
+                c.RecordedAtUtc,
+                c.IsVoided,
+                c.VoidReason)).ToList(),
+        };
     }
 
     private async Task<Dictionary<Guid, string>> TenantNamesAsync(IEnumerable<Guid> ids, CancellationToken ct)
@@ -928,7 +1246,9 @@ internal sealed class PlatformService(
         var employees = await db.Employees.IgnoreQueryFilters().CountAsync(e => e.TenantId == tenant.Id && e.IsActive, ct);
         var admins = await AdminEmailsByTenantAsync(ct);
         var statements = await StatementsAsync([tenant], ct);
-        return ToRow(tenant, employees, admins.GetValueOrDefault(tenant.Id), statements[tenant.Id].Balance);
+        var lifetimes = await CompanyLifetimesAsync(tenant.IsGroup ? [tenant.Id] : [], ct);
+        var companies = lifetimes.GetValueOrDefault(tenant.Id)?.Count ?? 0;
+        return WithGroupBilling(ToRow(tenant, employees, admins.GetValueOrDefault(tenant.Id), statements[tenant.Id].Balance), tenant, lifetimes, Today) with { Companies = companies };
     }
 
     private TenantRowDto ToRow(Tenant t, int activeEmployees, string? adminEmail, decimal balance) => new(
@@ -949,7 +1269,54 @@ internal sealed class PlatformService(
         balance,
         t.SubscriptionEndsOn,
         t.SubscriptionStateOn(t.LocalToday(clock.GetUtcNow())),
-        t.SubscriptionDaysLeft(t.LocalToday(clock.GetUtcNow())));
+        t.SubscriptionDaysLeft(t.LocalToday(clock.GetUtcNow())),
+        t.IsGroup);
+
+    /// <summary>Grupo: el monto del esquema es el precio por empresa; el importe del periodo es precio × empresas cobrables hoy.</summary>
+    private static TenantRowDto WithGroupBilling(TenantRowDto row, Tenant t, Dictionary<Guid, List<CompanyLifetime>> lifetimes, DateOnly today)
+    {
+        var billable = Billable(t, lifetimes, today);
+        return row with
+        {
+            MaxCompanies = t.MaxCompanies,
+            BillableCompanies = t.IsGroup ? billable : 0,
+            PeriodAmount = t.ChargeAmount(t.BillingAmount, billable),
+            MonthlyEquivalent = EffectiveMonthly(t, lifetimes, today),
+        };
+    }
+
+    public async Task<Result<TenantRowDto>> SetCompanyLimitAsync(Guid tenantId, SetCompanyLimitCommand command, CancellationToken ct)
+    {
+        if (!await AuthorizeAsync(ct))
+        {
+            return Forbidden;
+        }
+
+        var tenant = await FindAsync(tenantId, ct);
+        if (tenant is null)
+        {
+            return TenantNotFound;
+        }
+
+        if (!tenant.IsGroup)
+        {
+            return Error.Conflict("tenant.not_group", "Solo un grupo de empresas tiene límite de empresas.");
+        }
+
+        var before = tenant.MaxCompanies;
+        var set = tenant.SetMaxCompanies(command.MaxCompanies);
+        if (set.IsFailure)
+        {
+            return set.Error!;
+        }
+
+        await db.AllowCrossTenantWritesAsync(ct);
+        db.AuditEntries.Add(Audit(tenant.Id, "CompanyLimitChanged", $"Límite de empresas: {Limit(before)} → {Limit(tenant.MaxCompanies)}", clock.GetUtcNow()));
+        await db.SaveChangesAsync(ct);
+        return await RowAsync(tenant, ct);
+
+        static string Limit(int? value) => value is { } v ? v.ToString(CultureInfo.InvariantCulture) : "sin límite";
+    }
 
     private async Task<Dictionary<Guid, int>> ActiveEmployeesByTenantAsync(CancellationToken ct) =>
         await db.Employees.IgnoreQueryFilters().AsNoTracking()

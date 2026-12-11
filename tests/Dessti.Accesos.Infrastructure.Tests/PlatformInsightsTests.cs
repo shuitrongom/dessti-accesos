@@ -57,7 +57,7 @@ public class PlatformInsightsTests
 
     // El servicio de autenticación solo se usa al dar de alta empresas; estas consultas no lo tocan.
     private static PlatformService Service(AppDbContext db, string role, DateTimeOffset now) =>
-        new(db, null!, new User(role), Options.Create(new PlatformOptions()), new Host(), new Clock(now));
+        new(db, null!, null!, new User(role), Options.Create(new PlatformOptions()), new Host(), new Clock(now));
 
     [Fact]
     public async Task Actividad_bitacora_y_salud_agregan_por_empresa_y_exigen_super_administrador()

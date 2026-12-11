@@ -138,6 +138,17 @@ export async function uploadFile<T>(path: string, file: File, method: 'POST' | '
   return (await response.json()) as T
 }
 
+/** Sube un archivo junto con otros campos del formulario. */
+export async function uploadForm<T>(path: string, file: File, fields: Record<string, string | null | undefined>): Promise<T> {
+  const form = new FormData()
+  form.append('file', file)
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== null && value !== undefined && value !== '') form.append(key, value)
+  }
+  const response = await authorizedFetch(path, { method: 'POST', body: form, headers: { Accept: 'application/json' } })
+  return (await response.json()) as T
+}
+
 /** Descarga un recurso protegido como Blob (por ejemplo, el logo de la empresa para mostrarlo en un <img>). */
 export async function fetchBlob(path: string): Promise<Blob> {
   const response = await authorizedFetch(path, { headers: { Accept: 'image/*' } })

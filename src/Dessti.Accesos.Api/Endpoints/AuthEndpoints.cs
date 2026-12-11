@@ -21,6 +21,9 @@ public sealed record TwoFactorLoginRequest(string? Challenge, string? Code);
 
 public sealed record TwoFactorCodeRequest(string? Code);
 
+/// <param name="TenantId">Empresa del grupo; null para volver a la vista del grupo.</param>
+public sealed record SwitchCompanyRequest(Guid? TenantId);
+
 public sealed class ChangePasswordRequestValidator : AbstractValidator<ChangePasswordRequest>
 {
     public ChangePasswordRequestValidator()
@@ -106,6 +109,18 @@ internal static class AuthEndpoints
 
             return result.ToHttp(pair => Respond(http, pair));
         }).AllowAnonymous();
+
+        // Administrador de grupo: entra a una empresa de su grupo (o vuelve a la vista del grupo) con una sesión nueva.
+        group.MapPost("/switch-company", async (SwitchCompanyRequest request, IAuthService auth, ICurrentUser user, HttpContext http, CancellationToken ct) =>
+        {
+            if (user.UserId is not { } userId)
+            {
+                return Error.Unauthorized("auth.no_session", "No hay una sesión activa.").ToProblem();
+            }
+
+            var result = await auth.SwitchCompanyAsync(userId, request.TenantId, Ip(http), ct);
+            return result.ToHttp(pair => Respond(http, pair));
+        }).RequireAuthorization("GroupAdmin");
 
         group.MapPost("/change-password", async (
             ChangePasswordRequest request,

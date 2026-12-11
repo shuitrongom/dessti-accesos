@@ -5,6 +5,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { Alert, Linking, Pressable, Switch, Text, TextInput, View } from 'react-native'
 import { faceStatusKey, getFaceStatus } from '../../src/api/face'
+import { getMyIne, hrKeys } from '../../src/api/hr'
 import { API_URL } from '../../src/api/config'
 import { api, ApiError } from '../../src/api/client'
 import { useAuth } from '../../src/auth/AuthContext'
@@ -40,6 +41,15 @@ function Row({ icon, title, hint, right }: { icon: IconName; title: string; hint
 export default function ProfileScreen() {
   const { user, logout, biometricAvailable, biometricEnabled, setBiometricEnabled, reloadUser } = useAuth()
   const face = useQuery({ queryKey: faceStatusKey, queryFn: getFaceStatus })
+  const ine = useQuery({ queryKey: hrKeys.ine, queryFn: getMyIne, retry: 0 })
+  const ineHint =
+    ine.data?.status === 'Verified'
+      ? 'Verificada'
+      : ine.data?.status === 'NeedsReview'
+        ? 'En revisión por RH'
+        : ine.data?.status === 'Rejected'
+          ? 'No validada: vuelve a registrarla'
+          : 'Pendiente de registrar'
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false)
@@ -95,6 +105,27 @@ export default function ProfileScreen() {
       </View>
 
       {user?.mustChangePassword ? <Notice tone="warn" text="Tu contraseña es temporal. Cámbiala para proteger tu cuenta." /> : null}
+
+      <SectionTitle>Recursos Humanos</SectionTitle>
+      <GlassCard style={{ gap: 16 }}>
+        <Pressable onPress={() => router.push('/rh')}>
+          <Row icon="briefcase-outline" title="Mi espacio" hint="Comunicados, cuestionarios NOM-035 y expediente." right={<Icon name="chevron-forward" size={18} color={colors.muted} />} />
+        </Pressable>
+        <Pressable onPress={() => router.push('/ine')} disabled={ine.data?.status === 'Verified'}>
+          <Row
+            icon="card-outline"
+            title="Mi INE"
+            hint={ineHint}
+            right={
+              ine.data?.status === 'Verified' ? (
+                <Icon name="checkmark-circle" size={20} color={colors.success} />
+              ) : (
+                <Text style={{ color: colors.accent, fontWeight: '700' }}>{ine.data ? 'Actualizar' : 'Registrar'}</Text>
+              )
+            }
+          />
+        </Pressable>
+      </GlassCard>
 
       <SectionTitle>Seguridad</SectionTitle>
       <GlassCard style={{ gap: 16 }}>
